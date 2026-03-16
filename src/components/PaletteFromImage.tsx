@@ -7,7 +7,7 @@ import { medianCutPalette, kmeansPalette, octreePalette, popularityPalette } fro
 type ExtractionAlgorithm = 'median-cut' | 'k-means' | 'octree' | 'popularity';
 
 interface PaletteFromImageProps {
-  onApply: (palette: Color[]) => void;
+  onApply: (palette: Color[] | undefined) => void;
 }
 
 function colorToHex(c: Color): string {
@@ -31,12 +31,20 @@ function extractPalette(
 
 export function PaletteFromImage({ onApply }: PaletteFromImageProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [enabled, setEnabled] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [sourceImage, setSourceImage] = useState<{ name: string; buffer: Float32Array; width: number; height: number; thumbUrl: string } | null>(null);
   const [algorithm, setAlgorithm] = useState<ExtractionAlgorithm>('median-cut');
   const [colorCount, setColorCount] = useState(8);
   const [sortBy, setSortBy] = useState<'none' | 'luminance' | 'hue'>('none');
   const [colors, setColors] = useState<Color[]>([]);
+
+  const toggle = () => {
+    setEnabled((prev) => {
+      if (prev) onApply(undefined);
+      return !prev;
+    });
+  };
 
   const loadSource = useCallback((file: File) => {
     // Create thumbnail URL
@@ -60,9 +68,15 @@ export function PaletteFromImage({ onApply }: PaletteFromImageProps) {
     if (file) loadSource(file);
   }, [loadSource]);
 
+  const headerControls = (
+    <button onClick={toggle} className={`toggle-btn ${enabled ? 'active' : ''}`}>
+      {enabled ? 'ON' : 'OFF'}
+    </button>
+  );
+
   return (
-    <CollapsibleGroup title="Palette from Image" defaultOpen={false}>
-      <div
+    <CollapsibleGroup title="Palette from Image" defaultOpen={false} headerRight={headerControls}>
+      {enabled && <div
         className={`source-dropzone ${dragging ? 'dragging' : ''}`}
         onDrop={handleDrop}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -77,20 +91,9 @@ export function PaletteFromImage({ onApply }: PaletteFromImageProps) {
         ) : (
           <span className="source-hint">Drop image or click to browse</span>
         )}
-      </div>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) loadSource(file);
-          e.target.value = '';
-        }}
-      />
+      </div>}
 
-      {sourceImage && (
+      {enabled && sourceImage && (
         <>
           <label>
             Algorithm
@@ -144,6 +147,17 @@ export function PaletteFromImage({ onApply }: PaletteFromImageProps) {
           )}
         </>
       )}
+      {enabled && <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) loadSource(file);
+          e.target.value = '';
+        }}
+      />}
     </CollapsibleGroup>
   );
 }

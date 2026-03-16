@@ -1,12 +1,12 @@
 // Unified dithering entry point
 
-import type { DitherParams, DitherResult, DitherTechnique, ImagePaletteMode } from './types';
+import type { DitherParams, DitherResult, DitherTechnique, ImagePaletteMode, ColorSelectionMode } from './types';
 import { rasterizeGradient, generateGradientPalette } from './gradient';
 import { orderedDither } from './ordered-dither';
 import { errorDiffusionDither, ERROR_DIFFUSION_ALGORITHMS } from './error-diffusion';
 import { loadBlueNoise, getBlueNoiseThreshold } from './blue-noise';
 import { medianCutPalette, kmeansPalette, octreePalette, popularityPalette } from './palette-extraction';
-import { quantizeChannel, findClosestPaletteColor, findTwoClosestPaletteColors, pixelHash, getDistanceFn } from './quantize';
+import { quantizeChannel, findClosestPaletteColor, findTwoClosestPaletteColors, pixelHash, getDistanceFn, selectPaletteColor, selectTwoPaletteColors } from './quantize';
 import { computeEdgeMap } from './edge-detect';
 import { getPatternMatrix } from './patterns';
 import type { Color } from './types';
@@ -269,13 +269,18 @@ function quantizeOnly(
   height: number,
   colorCount: number,
   palette?: Color[],
-  distFn = getDistanceFn('euclidean-rgb')
+  distFn = getDistanceFn('euclidean-rgb'),
+  colorSelectionMode: ColorSelectionMode = 'nearest',
+  colorSelectionParam: number = 1
 ): void {
+  const strange = colorSelectionMode !== 'nearest';
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 3;
       if (palette) {
-        const c = findClosestPaletteColor(buf[idx], buf[idx + 1], buf[idx + 2], palette, distFn);
+        const c = strange
+          ? selectPaletteColor(buf[idx], buf[idx + 1], buf[idx + 2], palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
+          : findClosestPaletteColor(buf[idx], buf[idx + 1], buf[idx + 2], palette, distFn);
         buf[idx]     = c.r / 255;
         buf[idx + 1] = c.g / 255;
         buf[idx + 2] = c.b / 255;
@@ -302,9 +307,12 @@ function applyBlueNoiseDither(
   technique: DitherTechnique = 'continuous',
   edgeMap?: Float32Array,
   distFn = getDistanceFn('euclidean-rgb'),
-  pixelAspectRatio: number = 1
+  pixelAspectRatio: number = 1,
+  colorSelectionMode: ColorSelectionMode = 'nearest',
+  colorSelectionParam: number = 1
 ): void {
   const par = pixelAspectRatio || 1;
+  const strange = colorSelectionMode !== 'nearest';
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 3;
@@ -326,7 +334,9 @@ function applyBlueNoiseDither(
 
       if (technique === 'intermediate') {
         if (palette) {
-          const [a, bCol, blend] = findTwoClosestPaletteColors(r, g, b, palette, distFn);
+          const [a, bCol, blend] = strange
+            ? selectTwoPaletteColors(r, g, b, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
+            : findTwoClosestPaletteColors(r, g, b, palette, distFn);
           const pick = blend > threshold * localStrength ? bCol : a;
           buf[idx]     = pick.r / 255;
           buf[idx + 1] = pick.g / 255;
@@ -347,7 +357,9 @@ function applyBlueNoiseDither(
           const br = Math.max(0, Math.min(1, r + bias));
           const bg = Math.max(0, Math.min(1, g + bias));
           const bb = Math.max(0, Math.min(1, b + bias));
-          const c = findClosestPaletteColor(br, bg, bb, palette, distFn);
+          const c = strange
+            ? selectPaletteColor(br, bg, bb, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
+            : findClosestPaletteColor(br, bg, bb, palette, distFn);
           buf[idx]     = c.r / 255;
           buf[idx + 1] = c.g / 255;
           buf[idx + 2] = c.b / 255;
@@ -419,7 +431,7 @@ function bufferToImageData(buf: Float32Array, width: number, height: number, alp
 }
 
 export async function dither(params: DitherParams): Promise<DitherResult> {
-  const { width, height, source, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, pixelAspectRatio } = params;
+  const { width, height, source, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = params;
   let { palette } = params;
 
   const technique = ditherTechnique || 'continuous';
@@ -462,7 +474,7 @@ export async function dither(params: DitherParams): Promise<DitherResult> {
 
   // Technique: none / reduce-only → skip algorithm, just quantize
   if (technique === 'reduce-only') {
-    quantizeOnly(ds.buf, ds.w, ds.h, colorCount, ditherPalette, distFn);
+    quantizeOnly(ds.buf, ds.w, ds.h, colorCount, ditherPalette, distFn, colorSelectionMode, colorSelectionParam);
   } else {
     // Compute edge map for edge-aware technique
     let edgeMap: Float32Array | undefined;
@@ -473,37 +485,36 @@ export async function dither(params: DitherParams): Promise<DitherResult> {
     // Apply dithering algorithm
     switch (algorithm) {
       case 'none':
-        quantizeOnly(ds.buf, ds.w, ds.h, colorCount, ditherPalette, distFn);
+        quantizeOnly(ds.buf, ds.w, ds.h, colorCount, ditherPalette, distFn, colorSelectionMode, colorSelectionParam);
         break;
 
       case 'bayer2x2':
-        orderedDither(ds.buf, ds.w, ds.h, 2, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, undefined, colorDistanceMetric, pixelAspectRatio);
+        orderedDither(ds.buf, ds.w, ds.h, 2, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, undefined, colorDistanceMetric, pixelAspectRatio, colorSelectionMode, colorSelectionParam);
         break;
       case 'bayer4x4':
-        orderedDither(ds.buf, ds.w, ds.h, 4, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, undefined, colorDistanceMetric, pixelAspectRatio);
+        orderedDither(ds.buf, ds.w, ds.h, 4, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, undefined, colorDistanceMetric, pixelAspectRatio, colorSelectionMode, colorSelectionParam);
         break;
       case 'bayer8x8':
-        orderedDither(ds.buf, ds.w, ds.h, 8, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, undefined, colorDistanceMetric, pixelAspectRatio);
+        orderedDither(ds.buf, ds.w, ds.h, 8, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, undefined, colorDistanceMetric, pixelAspectRatio, colorSelectionMode, colorSelectionParam);
         break;
 
       case 'halftone':
       case 'crosshatch':
       case 'horizontal-line': {
         const patternMatrix = getPatternMatrix(algorithm);
-        orderedDither(ds.buf, ds.w, ds.h, 8, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, patternMatrix, colorDistanceMetric, pixelAspectRatio);
+        orderedDither(ds.buf, ds.w, ds.h, 8, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, patternMatrix, colorDistanceMetric, pixelAspectRatio, colorSelectionMode, colorSelectionParam);
         break;
       }
 
       case 'blue-noise': {
         const noiseData = await loadBlueNoise();
-        applyBlueNoiseDither(ds.buf, ds.w, ds.h, noiseData, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, distFn, pixelAspectRatio);
+        applyBlueNoiseDither(ds.buf, ds.w, ds.h, noiseData, patternScale, colorCount, ditherStrength, ditherPalette, technique, edgeMap, distFn, pixelAspectRatio, colorSelectionMode, colorSelectionParam);
         break;
       }
 
       default:
-        // All error diffusion algorithms handled by unified engine
         if (ERROR_DIFFUSION_ALGORITHMS.includes(algorithm)) {
-          errorDiffusionDither(algorithm, ds.buf, ds.w, ds.h, colorCount, ditherStrength, ditherPalette, technique, edgeMap, directionAngle, colorDistanceMetric, pixelAspectRatio);
+          errorDiffusionDither(algorithm, ds.buf, ds.w, ds.h, colorCount, ditherStrength, ditherPalette, technique, edgeMap, directionAngle, colorDistanceMetric, pixelAspectRatio, colorSelectionMode, colorSelectionParam);
         }
         break;
     }

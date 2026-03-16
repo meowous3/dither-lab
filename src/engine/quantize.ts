@@ -1,6 +1,6 @@
 // Color quantization
 
-import type { Color, ColorDistanceMetric } from './types';
+import type { Color, ColorDistanceMetric, ColorSelectionMode } from './types';
 
 // --- sRGB → CIE Lab conversion ---
 
@@ -128,4 +128,183 @@ export function pixelHash(x: number, y: number): number {
   h = ((h >> 13) ^ h) | 0;
   h = (h * 1274126177) | 0;
   return ((h >>> 0) & 0xffff) / 0xffff;
+}
+
+// --- Strange color selection modes ---
+
+function lum(r: number, g: number, b: number): number {
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+function hueShift(r: number, g: number, b: number, degrees: number): [number, number, number] {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [r, g, b]; // gray → no hue to shift
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r) h = ((g - b) / d + 6) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  h = (h + degrees / 60) % 6;
+  if (h < 0) h += 6;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(h % 2 - 1));
+  const m = l - c / 2;
+  let r1 = 0, g1 = 0, b1 = 0;
+  if (h < 1) { r1 = c; g1 = x; }
+  else if (h < 2) { r1 = x; g1 = c; }
+  else if (h < 3) { g1 = c; b1 = x; }
+  else if (h < 4) { g1 = x; b1 = c; }
+  else if (h < 5) { r1 = x; b1 = c; }
+  else { r1 = c; b1 = x; }
+  return [r1 + m, g1 + m, b1 + m];
+}
+
+function findFarthestPaletteColor(
+  r: number, g: number, b: number,
+  palette: Color[], distFn: DistanceFn
+): Color {
+  let worstDist = -1;
+  let worst = palette[0];
+  for (const c of palette) {
+    const dist = distFn(r, g, b, c.r / 255, c.g / 255, c.b / 255);
+    if (dist > worstDist) {
+      worstDist = dist;
+      worst = c;
+    }
+  }
+  return worst;
+}
+
+function findNthClosest(
+  r: number, g: number, b: number,
+  palette: Color[], distFn: DistanceFn, n: number
+): Color {
+  const sorted = [...palette].sort((a, b_) =>
+    distFn(r, g, b, a.r / 255, a.g / 255, a.b / 255) - distFn(r, g, b, b_.r / 255, b_.g / 255, b_.b / 255)
+  );
+  return sorted[Math.min(n, sorted.length - 1)];
+}
+
+/**
+ * Apply a strange color selection mode, wrapping findClosestPaletteColor.
+ * x, y are pixel coordinates for position-dependent modes.
+ */
+export function selectPaletteColor(
+  r: number, g: number, b: number,
+  palette: Color[], distFn: DistanceFn,
+  mode: ColorSelectionMode, x: number, y: number,
+  param: number = 1
+): Color {
+  switch (mode) {
+    case 'farthest':
+      return findFarthestPaletteColor(r, g, b, palette, distFn);
+    case 'complement':
+      return findClosestPaletteColor(1 - r, 1 - g, 1 - b, palette, distFn);
+    case 'split':
+      return findNthClosest(r, g, b, palette, distFn, Math.round(param));
+    case 'reverse-split': {
+      const sorted = [...palette].sort((a, b_) =>
+        distFn(r, g, b, b_.r / 255, b_.g / 255, b_.b / 255) - distFn(r, g, b, a.r / 255, a.g / 255, a.b / 255)
+      );
+      return sorted[Math.min(Math.round(param) - 1, sorted.length - 1)];
+    }
+    case 'brightness': {
+      const l = lum(r, g, b);
+      const sorted = [...palette].sort((a, b_) =>
+        lum(a.r / 255, a.g / 255, a.b / 255) - lum(b_.r / 255, b_.g / 255, b_.b / 255)
+      );
+      const idx = Math.round(l * (sorted.length - 1));
+      return sorted[idx];
+    }
+    case 'luminance': {
+      const l = lum(r, g, b);
+      let bestDiff = Infinity, best = palette[0];
+      for (const c of palette) {
+        const diff = Math.abs(lum(c.r / 255, c.g / 255, c.b / 255) - l);
+        if (diff < bestDiff) { bestDiff = diff; best = c; }
+      }
+      return best;
+    }
+    case 'hue-shift': {
+      const [hr, hg, hb] = hueShift(r, g, b, param);
+      return findClosestPaletteColor(hr, hg, hb, palette, distFn);
+    }
+    case 'contrast': {
+      const l = lum(r, g, b);
+      let bestContrast = -1, best = palette[0];
+      for (const c of palette) {
+        const cl = lum(c.r / 255, c.g / 255, c.b / 255);
+        const contrast = Math.abs(cl - l);
+        if (contrast > bestContrast) { bestContrast = contrast; best = c; }
+      }
+      return best;
+    }
+    default:
+      return findClosestPaletteColor(r, g, b, palette, distFn);
+  }
+}
+
+/**
+ * Two-color variant for intermediate technique with strange modes.
+ */
+export function selectTwoPaletteColors(
+  r: number, g: number, b: number,
+  palette: Color[], distFn: DistanceFn,
+  mode: ColorSelectionMode, x: number, y: number,
+  param: number = 1
+): [Color, Color, number] {
+  switch (mode) {
+    case 'farthest': {
+      const sorted = [...palette].sort((a, b_) =>
+        distFn(r, g, b, b_.r / 255, b_.g / 255, b_.b / 255) - distFn(r, g, b, a.r / 255, a.g / 255, a.b / 255)
+      );
+      return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
+    }
+    case 'complement':
+      return findTwoClosestPaletteColors(1 - r, 1 - g, 1 - b, palette, distFn);
+    case 'split': {
+      const n = Math.round(param);
+      const sorted = [...palette].sort((a, b_) =>
+        distFn(r, g, b, a.r / 255, a.g / 255, a.b / 255) - distFn(r, g, b, b_.r / 255, b_.g / 255, b_.b / 255)
+      );
+      return [sorted[Math.min(n, sorted.length - 1)], sorted[Math.min(n + 1, sorted.length - 1)], 0.5];
+    }
+    case 'reverse-split': {
+      const n = Math.round(param) - 1;
+      const sorted = [...palette].sort((a, b_) =>
+        distFn(r, g, b, b_.r / 255, b_.g / 255, b_.b / 255) - distFn(r, g, b, a.r / 255, a.g / 255, a.b / 255)
+      );
+      return [sorted[Math.min(n, sorted.length - 1)], sorted[Math.min(n + 1, sorted.length - 1)], 0.5];
+    }
+    case 'brightness': {
+      const l = lum(r, g, b);
+      const sorted = [...palette].sort((a, b_) =>
+        lum(a.r / 255, a.g / 255, a.b / 255) - lum(b_.r / 255, b_.g / 255, b_.b / 255)
+      );
+      const idx = Math.round(l * (sorted.length - 1));
+      return [sorted[idx], sorted[Math.min(idx + 1, sorted.length - 1)], 0.5];
+    }
+    case 'luminance': {
+      const l = lum(r, g, b);
+      const sorted = [...palette].sort((a, b_) =>
+        Math.abs(lum(a.r / 255, a.g / 255, a.b / 255) - l) - Math.abs(lum(b_.r / 255, b_.g / 255, b_.b / 255) - l)
+      );
+      return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
+    }
+    case 'hue-shift': {
+      const [hr, hg, hb] = hueShift(r, g, b, param);
+      return findTwoClosestPaletteColors(hr, hg, hb, palette, distFn);
+    }
+    case 'contrast': {
+      const l = lum(r, g, b);
+      const sorted = [...palette].sort((a, b_) =>
+        Math.abs(lum(b_.r / 255, b_.g / 255, b_.b / 255) - l) - Math.abs(lum(a.r / 255, a.g / 255, a.b / 255) - l)
+      );
+      return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
+    }
+    default:
+      return findTwoClosestPaletteColors(r, g, b, palette, distFn);
+  }
 }

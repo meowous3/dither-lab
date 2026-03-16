@@ -1,4 +1,4 @@
-import type { ColorDistanceMetric, DitherAlgorithm } from '../engine/types';
+import type { ColorDistanceMetric, ColorSelectionMode, DitherAlgorithm } from '../engine/types';
 import { CollapsibleGroup } from './CollapsibleGroup';
 import { LockToggle } from './LockToggle';
 
@@ -20,6 +20,8 @@ interface OutputControlsProps {
   alphaThreshold: number;
   hasAlpha: boolean;
   colorDistanceMetric: ColorDistanceMetric;
+  colorSelectionMode: ColorSelectionMode;
+  colorSelectionParam: number;
   pixelAspectRatio: number;
   onUpdate: (partial: Record<string, unknown>) => void;
   locks: Set<string>;
@@ -32,7 +34,7 @@ const PAR_PRESETS = [
   { label: '8:7 C64 Multicolor', value: 8 / 7 },
 ];
 
-export function OutputControls({ width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, pixelAspectRatio, onUpdate, locks, toggleLock }: OutputControlsProps) {
+export function OutputControls({ width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio, onUpdate, locks, toggleLock }: OutputControlsProps) {
   return (
     <CollapsibleGroup title="Output">
       <div className="dimension-row">
@@ -142,6 +144,47 @@ export function OutputControls({ width, height, algorithm, ditherScale, patternS
           <option value="cie76">CIE76 (Lab)</option>
         </select>
       </label>
+
+      <label>
+        <span className="label-with-lock">
+          Color Selection
+          <LockToggle locked={locks.has('colorSelectionMode')} onToggle={() => toggleLock('colorSelectionMode')} />
+        </span>
+        <select
+          value={colorSelectionMode}
+          onChange={(e) => onUpdate({ colorSelectionMode: e.target.value })}
+        >
+          <option value="nearest">Nearest (standard)</option>
+          <option value="split">Split (Nth closest)</option>
+          <option value="reverse-split">Reverse Split (Nth farthest)</option>
+          <option value="brightness">Brightness Rank</option>
+          <option value="complement">Complement (flip then match)</option>
+          <option value="luminance">Luminance (brightness only)</option>
+          <option value="hue-shift">Hue Shift (adjustable angle)</option>
+          <option value="farthest">Farthest (most distant)</option>
+          <option value="contrast">Contrast (max brightness gap)</option>
+        </select>
+      </label>
+
+      {(colorSelectionMode === 'split' || colorSelectionMode === 'reverse-split') && (
+        <label>
+          Rank
+          <div className="range-row">
+            <input type="range" min={1} max={16} value={colorSelectionParam} onChange={(e) => onUpdate({ colorSelectionParam: Number(e.target.value) })} />
+            <span className="range-value">{colorSelectionParam}</span>
+          </div>
+        </label>
+      )}
+
+      {colorSelectionMode === 'hue-shift' && (
+        <label>
+          Angle
+          <div className="range-row">
+            <input type="range" min={0} max={360} value={colorSelectionParam} onChange={(e) => onUpdate({ colorSelectionParam: Number(e.target.value) })} />
+            <span className="range-value">{colorSelectionParam}°</span>
+          </div>
+        </label>
+      )}
 
       <label>
         <span className="label-with-lock">

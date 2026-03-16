@@ -18,6 +18,17 @@ export type DitherAlgorithm =
 
 export type ColorDistanceMetric = 'euclidean-rgb' | 'redmean' | 'cie76';
 
+export type ColorSelectionMode =
+  | 'nearest'        // standard: closest palette color
+  | 'split'          // Nth closest (param = rank, 1 = 2nd closest)
+  | 'reverse-split'  // Nth farthest (param = rank from far end)
+  | 'brightness'     // sort palette by brightness, pick by pixel brightness rank
+  | 'complement'     // invert pixel, then find nearest
+  | 'luminance'      // match by brightness only, ignore hue
+  | 'hue-shift'      // rotate hue by param degrees then match
+  | 'farthest'       // most distant palette color
+  | 'contrast';      // max luminance contrast
+
 export type DitherTechnique =
   | 'reduce-only'
   | 'intermediate'
@@ -83,6 +94,8 @@ export interface DitherParams {
   directionAngle: number; // 0-360, for directional technique
   alphaThreshold: number; // 0-255, pixels below this alpha become transparent
   colorDistanceMetric: ColorDistanceMetric;
+  colorSelectionMode: ColorSelectionMode;
+  colorSelectionParam: number; // mode-specific: split=rank(1-16), hue-shift=degrees(0-360)
   pixelAspectRatio: number; // pixel width/height, <1 = tall pixels (e.g. CGA), >1 = wide
 }
 

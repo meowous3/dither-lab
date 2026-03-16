@@ -1,5 +1,5 @@
 import type { DitherState } from '../hooks/useDitherEngine';
-import type { DitherAlgorithm, DitherTechnique, ColorSpace, GradientConfig, ImagePaletteMode, ColorDistanceMetric } from '../engine/types';
+import type { DitherAlgorithm, DitherTechnique, ColorSpace, GradientConfig, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode } from '../engine/types';
 
 interface PresetBarProps {
   sourceType: 'gradient' | 'image';
@@ -12,7 +12,7 @@ interface PresetBarProps {
 const TOP_LEVEL_LOCKS: (keyof DitherState)[] = [
   'algorithm', 'ditherTechnique', 'directionAngle',
   'colorCount', 'ditherScale', 'patternScale', 'ditherStrength',
-  'palette', 'imagePaletteMode', 'colorDistanceMetric', 'pixelAspectRatio',
+  'palette', 'imagePaletteMode', 'colorDistanceMetric', 'colorSelectionMode', 'pixelAspectRatio',
 ];
 
 // Gradient sub-field lock keys
@@ -180,6 +180,7 @@ const ALGORITHMS: DitherAlgorithm[] = [
   'sierra', 'sierra-two-row', 'sierra-lite', 'blue-noise',
 ];
 const COLOR_DISTANCE_METRICS: ColorDistanceMetric[] = ['euclidean-rgb', 'redmean', 'cie76'];
+const COLOR_SELECTION_MODES: ColorSelectionMode[] = ['nearest', 'split', 'reverse-split', 'brightness', 'complement', 'luminance', 'hue-shift', 'farthest', 'contrast'];
 const GRADIENT_TYPES = ['linear', 'radial', 'conic', 'diamond', 'square', 'spiral'] as const;
 const COLOR_SPACES: ColorSpace[] = ['rgb', 'hsl', 'oklab', 'oklch'];
 const IMAGE_PALETTE_MODES: ImagePaletteMode[] = [
@@ -217,6 +218,9 @@ function randomGradientPreset(): Partial<DitherState> {
     ditherTechnique: technique,
     directionAngle: Math.floor(Math.random() * 360),
     colorDistanceMetric: COLOR_DISTANCE_METRICS[Math.floor(Math.random() * COLOR_DISTANCE_METRICS.length)],
+    colorSelectionMode: Math.random() < 0.3
+      ? COLOR_SELECTION_MODES[Math.floor(Math.random() * COLOR_SELECTION_MODES.length)]
+      : 'nearest',
     palette: undefined,
     gradient: {
       type: GRADIENT_TYPES[Math.floor(Math.random() * GRADIENT_TYPES.length)],
@@ -239,6 +243,9 @@ function randomImagePreset(): Partial<DitherState> {
     ditherTechnique: technique,
     directionAngle: Math.floor(Math.random() * 360),
     colorDistanceMetric: COLOR_DISTANCE_METRICS[Math.floor(Math.random() * COLOR_DISTANCE_METRICS.length)],
+    colorSelectionMode: Math.random() < 0.3
+      ? COLOR_SELECTION_MODES[Math.floor(Math.random() * COLOR_SELECTION_MODES.length)]
+      : 'nearest',
     imagePaletteMode: IMAGE_PALETTE_MODES[Math.floor(Math.random() * IMAGE_PALETTE_MODES.length)],
     palette: undefined,
   };

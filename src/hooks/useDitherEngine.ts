@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { dither } from '../engine/dither';
 import { useDebounce } from './useDebounce';
 import { loadImageFile } from '../lib/image-loader';
-import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric } from '../engine/types';
+import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode } from '../engine/types';
 
 export interface DitherState {
   width: number;
@@ -20,6 +20,8 @@ export interface DitherState {
   directionAngle: number;
   alphaThreshold: number;
   colorDistanceMetric: ColorDistanceMetric;
+  colorSelectionMode: ColorSelectionMode;
+  colorSelectionParam: number;
   pixelAspectRatio: number;
   sourceType: 'gradient' | 'image';
   imageBuffer: Float32Array | null;
@@ -51,6 +53,8 @@ const DEFAULT_STATE: DitherState = {
   directionAngle: 0,
   alphaThreshold: 128,
   colorDistanceMetric: 'euclidean-rgb',
+  colorSelectionMode: 'nearest',
+  colorSelectionParam: 1,
   pixelAspectRatio: 1,
   sourceType: 'gradient',
   imageBuffer: null,
@@ -74,7 +78,7 @@ export function useDitherEngine() {
   const debouncedState = useDebounce(state, 50);
 
   useEffect(() => {
-    const { sourceType, imageBuffer, alphaBuffer, gradient, width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, palette, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, pixelAspectRatio } = debouncedState;
+    const { sourceType, imageBuffer, alphaBuffer, gradient, width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, palette, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = debouncedState;
 
     // Skip if image mode but no image loaded yet
     if (sourceType === 'image' && !imageBuffer) return;
@@ -102,6 +106,8 @@ export function useDitherEngine() {
       directionAngle,
       alphaThreshold,
       colorDistanceMetric,
+      colorSelectionMode,
+      colorSelectionParam,
       pixelAspectRatio,
     };
 

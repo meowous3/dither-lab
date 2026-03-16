@@ -22,6 +22,8 @@ function buildParams(image: BulkImage, settings: DitherSettings): DitherParams {
     directionAngle: effective.directionAngle,
     alphaThreshold: effective.alphaThreshold,
     colorDistanceMetric: effective.colorDistanceMetric,
+    colorSelectionMode: effective.colorSelectionMode,
+    colorSelectionParam: effective.colorSelectionParam,
     pixelAspectRatio: effective.pixelAspectRatio,
   };
 }

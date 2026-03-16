@@ -160,7 +160,7 @@ export function App() {
         'gradient', 'algorithm', 'ditherScale', 'patternScale', 'colorCount',
         'ditherStrength', 'gammaCorrection', 'imagePaletteMode',
         'palette', 'ditherTechnique', 'directionAngle', 'alphaThreshold',
-        'colorDistanceMetric', 'pixelAspectRatio',
+        'colorDistanceMetric', 'colorSelectionMode', 'colorSelectionParam', 'pixelAspectRatio',
       ];
       for (const key of settingsKeys) {
         if (key in partial) {
@@ -331,6 +331,8 @@ export function App() {
           alphaThreshold={state.alphaThreshold}
           hasAlpha={state.alphaBuffer != null}
           colorDistanceMetric={state.colorDistanceMetric}
+          colorSelectionMode={state.colorSelectionMode}
+          colorSelectionParam={state.colorSelectionParam}
           pixelAspectRatio={state.pixelAspectRatio}
           onUpdate={handleUpdate}
           locks={locks}

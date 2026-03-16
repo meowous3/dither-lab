@@ -1,8 +1,8 @@
 // Unified error diffusion dithering engine
 // All algorithms use serpentine scanning (alternating row direction)
 
-import { quantizeChannel, findClosestPaletteColor, findTwoClosestPaletteColors, pixelHash, getDistanceFn } from './quantize';
-import type { Color, DitherTechnique, ColorDistanceMetric } from './types';
+import { quantizeChannel, findClosestPaletteColor, findTwoClosestPaletteColors, pixelHash, getDistanceFn, selectPaletteColor, selectTwoPaletteColors } from './quantize';
+import type { Color, DitherTechnique, ColorDistanceMetric, ColorSelectionMode } from './types';
 
 interface KernelEntry {
   dx: number;
@@ -126,10 +126,13 @@ export function errorDiffusionDither(
   edgeMap?: Float32Array,
   directionAngle: number = 0,
   colorDistanceMetric: ColorDistanceMetric = 'euclidean-rgb',
-  pixelAspectRatio: number = 1
+  pixelAspectRatio: number = 1,
+  colorSelectionMode: ColorSelectionMode = 'nearest',
+  colorSelectionParam: number = 1
 ): void {
   const distFn = getDistanceFn(colorDistanceMetric);
   const par = pixelAspectRatio || 1;
+  const strange = colorSelectionMode !== 'nearest';
   const baseKernel = KERNELS[algorithmName];
   if (!baseKernel) throw new Error(`Unknown error diffusion algorithm: ${algorithmName}`);
 
@@ -198,9 +201,9 @@ export function errorDiffusionDither(
         // then let accumulated error decide which to pick.
         // This prevents error from jumping to distant wrong palette colors.
         if (palette) {
-          const [a, bCol] = findTwoClosestPaletteColors(
-            origBuf[idx], origBuf[idx + 1], origBuf[idx + 2], palette, distFn
-          );
+          const [a, bCol] = strange
+            ? selectTwoPaletteColors(origBuf[idx], origBuf[idx + 1], origBuf[idx + 2], palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
+            : findTwoClosestPaletteColors(origBuf[idx], origBuf[idx + 1], origBuf[idx + 2], palette, distFn);
           // Use error-adjusted pixel to decide between the two candidates
           const da = (oldR - a.r / 255) ** 2 + (oldG - a.g / 255) ** 2 + (oldB - a.b / 255) ** 2;
           const db = (oldR - bCol.r / 255) ** 2 + (oldG - bCol.g / 255) ** 2 + (oldB - bCol.b / 255) ** 2;
@@ -217,7 +220,9 @@ export function errorDiffusionDither(
           }
         }
       } else if (palette) {
-        const c = findClosestPaletteColor(oldR, oldG, oldB, palette, distFn);
+        const c = strange
+          ? selectPaletteColor(oldR, oldG, oldB, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
+          : findClosestPaletteColor(oldR, oldG, oldB, palette, distFn);
         newR = c.r / 255; newG = c.g / 255; newB = c.b / 255;
       } else {
         newR = quantizeChannel(oldR, colorCount);
