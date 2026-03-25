@@ -25,6 +25,9 @@ export type ColorSelectionMode =
   | 'brightness'     // sort palette by brightness, pick by pixel brightness rank
   | 'complement'     // invert pixel, then find nearest
   | 'luminance'      // match by brightness only, ignore hue
+  | 'saturation'     // match by color intensity only
+  | 'hue-match'      // match by hue angle only
+  | 'warmth'         // match by color temperature (warm vs cool)
   | 'hue-shift'      // rotate hue by param degrees then match
   | 'farthest'       // most distant palette color
   | 'contrast';      // max luminance contrast
@@ -78,10 +81,19 @@ export type DitherSource =
   | { type: 'gradient'; gradient: GradientConfig }
   | { type: 'image'; imageBuffer: Float32Array; alphaBuffer?: Float32Array | null };
 
+export interface ImageAdjustments {
+  brightness: number;   // -100 to 100, default 0
+  contrast: number;     // -100 to 100, default 0
+  saturation: number;   // -100 to 100, default 0
+  hueRotate: number;    // 0 to 360, default 0
+  gamma: number;        // 0.1 to 5, default 1
+}
+
 export interface DitherParams {
   width: number;
   height: number;
   source: DitherSource;
+  adjustments: ImageAdjustments;
   algorithm: DitherAlgorithm;
   ditherScale: number;   // pixel block size 1-16 (downsamples resolution)
   patternScale: number;  // pattern tile size 1-16 (scales pattern without reducing resolution)
@@ -102,6 +114,7 @@ export interface DitherParams {
 export interface DitherResult {
   imageData: ImageData;
   sourceImageData?: ImageData; // original (pre-dither) for before/after
+  palette: Color[]; // the palette used for dithering (auto-generated or custom)
   width: number;
   height: number;
 }

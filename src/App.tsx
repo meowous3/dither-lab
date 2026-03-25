@@ -4,12 +4,12 @@ import { useBulkImages } from './hooks/useBulkImages';
 import { Preview } from './components/Preview';
 import { SourcePicker } from './components/SourcePicker';
 import { GradientControls } from './components/GradientControls';
+import { ImageAdjustmentsPanel } from './components/ImageAdjustments';
 import { AlgorithmPicker } from './components/AlgorithmPicker';
 import { TechniquePicker } from './components/TechniquePicker';
 import { OutputControls } from './components/OutputControls';
 import { DownloadBar } from './components/DownloadBar';
-import { ColorPaletteEditor } from './components/ColorPaletteEditor';
-import { PaletteFromImage } from './components/PaletteFromImage';
+import { PaletteEditor } from './components/PaletteEditor';
 import { PresetBar } from './components/PresetBar';
 import { BulkCarousel } from './components/BulkCarousel';
 import { BulkSettingsBar } from './components/BulkSettingsBar';
@@ -23,21 +23,89 @@ function extractSettings(state: DitherState): DitherSettings {
   return settings;
 }
 
-// --- Shareable URL ---
+// --- Shareable URL (compact query params, non-defaults only) ---
 
 function serializeToHash(state: DitherState): string {
-  const { sourceType: _, imageBuffer: _b, alphaBuffer: _a, imageName: _n, ...rest } = state;
-  try {
-    return '#' + btoa(JSON.stringify(rest));
-  } catch {
-    return '';
+  const p = new URLSearchParams();
+  const { adjustments: adj } = state;
+  const pairs: [string, unknown, unknown][] = [
+    ['alg', state.algorithm, 'bayer8x8'],
+    ['ds', state.ditherScale, 1],
+    ['ps', state.patternScale, 1],
+    ['cc', state.colorCount, 2],
+    ['str', state.ditherStrength, 1],
+    ['gc', state.gammaCorrection, false],
+    ['tech', state.ditherTechnique, 'intermediate'],
+    ['da', state.directionAngle, 0],
+    ['cdm', state.colorDistanceMetric, 'euclidean-rgb'],
+    ['csm', state.colorSelectionMode, 'nearest'],
+    ['csp', state.colorSelectionParam, 1],
+    ['par', state.pixelAspectRatio, 1],
+    ['br', adj.brightness, 0],
+    ['con', adj.contrast, 0],
+    ['sat', adj.saturation, 0],
+    ['hue', adj.hueRotate, 0],
+    ['gam', adj.gamma, 1],
+  ];
+  for (const [key, val, def] of pairs) {
+    if (val !== def) p.set(key, String(val));
   }
+  // Gradient stops as compact format
+  if (state.sourceType === 'gradient') {
+    const g = state.gradient;
+    if (g.type !== 'linear') p.set('gt', g.type);
+    if (g.angle !== 135) p.set('ga', String(g.angle));
+    if (g.colorSpace !== 'oklab') p.set('gcs', g.colorSpace);
+    const stops = g.stops.map(s => `${s.position.toFixed(2)}:${s.color.r},${s.color.g},${s.color.b}`).join(';');
+    p.set('gs', stops);
+  }
+  const str = p.toString();
+  return str ? '#' + str : '';
 }
 
 function deserializeFromHash(hash: string): Partial<DitherState> | null {
   if (!hash || hash.length < 2) return null;
   try {
-    return JSON.parse(atob(hash.slice(1)));
+    const p = new URLSearchParams(hash.slice(1));
+    const result: Partial<DitherState> = {};
+    if (p.has('alg')) (result as any).algorithm = p.get('alg');
+    if (p.has('ds')) (result as any).ditherScale = Number(p.get('ds'));
+    if (p.has('ps')) (result as any).patternScale = Number(p.get('ps'));
+    if (p.has('cc')) (result as any).colorCount = Number(p.get('cc'));
+    if (p.has('str')) (result as any).ditherStrength = Number(p.get('str'));
+    if (p.has('gc')) (result as any).gammaCorrection = p.get('gc') === 'true';
+    if (p.has('tech')) (result as any).ditherTechnique = p.get('tech');
+    if (p.has('da')) (result as any).directionAngle = Number(p.get('da'));
+    if (p.has('cdm')) (result as any).colorDistanceMetric = p.get('cdm');
+    if (p.has('csm')) (result as any).colorSelectionMode = p.get('csm');
+    if (p.has('csp')) (result as any).colorSelectionParam = Number(p.get('csp'));
+    if (p.has('par')) (result as any).pixelAspectRatio = Number(p.get('par'));
+
+    const adj: any = {};
+    if (p.has('br')) adj.brightness = Number(p.get('br'));
+    if (p.has('con')) adj.contrast = Number(p.get('con'));
+    if (p.has('sat')) adj.saturation = Number(p.get('sat'));
+    if (p.has('hue')) adj.hueRotate = Number(p.get('hue'));
+    if (p.has('gam')) adj.gamma = Number(p.get('gam'));
+    if (Object.keys(adj).length > 0) {
+      result.adjustments = { brightness: 0, contrast: 0, saturation: 0, hueRotate: 0, gamma: 1, ...adj };
+    }
+
+    // Gradient
+    if (p.has('gs')) {
+      const stops = p.get('gs')!.split(';').map(s => {
+        const [pos, rgb] = s.split(':');
+        const [r, g, b] = rgb.split(',').map(Number);
+        return { position: Number(pos), color: { r, g, b } };
+      });
+      result.gradient = {
+        type: (p.get('gt') || 'linear') as any,
+        angle: Number(p.get('ga') || 135),
+        colorSpace: (p.get('gcs') || 'oklab') as any,
+        stops,
+      };
+    }
+    return Object.keys(result).length > 0 ? result : null;
   } catch {
     return null;
   }
@@ -157,7 +225,7 @@ export function App() {
     if (bulk.bulkMode && bulk.activeImage) {
       const overrideKeys: Partial<DitherSettings> = {};
       const settingsKeys: (keyof DitherSettings)[] = [
-        'gradient', 'algorithm', 'ditherScale', 'patternScale', 'colorCount',
+        'gradient', 'adjustments', 'algorithm', 'ditherScale', 'patternScale', 'colorCount',
         'ditherStrength', 'gammaCorrection', 'imagePaletteMode',
         'palette', 'ditherTechnique', 'directionAngle', 'alphaThreshold',
         'colorDistanceMetric', 'colorSelectionMode', 'colorSelectionParam', 'pixelAspectRatio',
@@ -305,6 +373,10 @@ export function App() {
             toggleLock={toggleLock}
           />
         )}
+        <ImageAdjustmentsPanel
+          adjustments={state.adjustments}
+          onUpdate={(adjustments) => handleUpdate({ adjustments })}
+        />
         <AlgorithmPicker
           value={state.algorithm}
           onChange={(algorithm) => handleUpdate({ algorithm })}
@@ -334,18 +406,18 @@ export function App() {
           colorSelectionMode={state.colorSelectionMode}
           colorSelectionParam={state.colorSelectionParam}
           pixelAspectRatio={state.pixelAspectRatio}
+          hasCustomPalette={state.palette !== undefined}
+          customPaletteCount={state.palette?.length ?? 0}
           onUpdate={handleUpdate}
           locks={locks}
           toggleLock={toggleLock}
         />
-        <ColorPaletteEditor
+        <PaletteEditor
           palette={state.palette}
+          generatedPalette={result?.palette ?? []}
           onUpdate={(palette) => handleUpdate({ palette })}
           locks={locks}
           toggleLock={toggleLock}
-        />
-        <PaletteFromImage
-          onApply={(palette) => handleUpdate({ palette })}
         />
         <DownloadBar
           result={result}

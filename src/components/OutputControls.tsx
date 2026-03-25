@@ -23,6 +23,8 @@ interface OutputControlsProps {
   colorSelectionMode: ColorSelectionMode;
   colorSelectionParam: number;
   pixelAspectRatio: number;
+  hasCustomPalette: boolean;
+  customPaletteCount: number;
   onUpdate: (partial: Record<string, unknown>) => void;
   locks: Set<string>;
   toggleLock: (key: string) => void;
@@ -34,7 +36,7 @@ const PAR_PRESETS = [
   { label: '8:7 C64 Multicolor', value: 8 / 7 },
 ];
 
-export function OutputControls({ width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio, onUpdate, locks, toggleLock }: OutputControlsProps) {
+export function OutputControls({ width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio, hasCustomPalette, customPaletteCount, onUpdate, locks, toggleLock }: OutputControlsProps) {
   return (
     <CollapsibleGroup title="Output">
       <div className="dimension-row">
@@ -96,20 +98,22 @@ export function OutputControls({ width, height, algorithm, ditherScale, patternS
         </label>
       )}
 
-      <label>
+      <label className={hasCustomPalette ? 'disabled-control' : ''}>
         <span className="label-with-lock">
           Colors
-          <LockToggle locked={locks.has('colorCount')} onToggle={() => toggleLock('colorCount')} />
+          {hasCustomPalette && <span className="palette-count-hint">Set by palette ({customPaletteCount})</span>}
+          {!hasCustomPalette && <LockToggle locked={locks.has('colorCount')} onToggle={() => toggleLock('colorCount')} />}
         </span>
         <div className="range-row">
           <input
             type="range"
             min={1}
             max={64}
-            value={colorCount}
+            value={hasCustomPalette ? customPaletteCount : colorCount}
+            disabled={hasCustomPalette}
             onChange={(e) => onUpdate({ colorCount: Number(e.target.value) })}
           />
-          <span className="range-value">{colorCount}</span>
+          <span className="range-value">{hasCustomPalette ? customPaletteCount : colorCount}</span>
         </div>
       </label>
 
@@ -160,6 +164,9 @@ export function OutputControls({ width, height, algorithm, ditherScale, patternS
           <option value="brightness">Brightness Rank</option>
           <option value="complement">Complement (flip then match)</option>
           <option value="luminance">Luminance (brightness only)</option>
+          <option value="saturation">Saturation (intensity only)</option>
+          <option value="hue-match">Hue (color angle only)</option>
+          <option value="warmth">Warmth (warm vs cool)</option>
           <option value="hue-shift">Hue Shift (adjustable angle)</option>
           <option value="farthest">Farthest (most distant)</option>
           <option value="contrast">Contrast (max brightness gap)</option>

@@ -180,7 +180,7 @@ const ALGORITHMS: DitherAlgorithm[] = [
   'sierra', 'sierra-two-row', 'sierra-lite', 'blue-noise',
 ];
 const COLOR_DISTANCE_METRICS: ColorDistanceMetric[] = ['euclidean-rgb', 'redmean', 'cie76'];
-const COLOR_SELECTION_MODES: ColorSelectionMode[] = ['nearest', 'split', 'reverse-split', 'brightness', 'complement', 'luminance', 'hue-shift', 'farthest', 'contrast'];
+const COLOR_SELECTION_MODES: ColorSelectionMode[] = ['nearest', 'split', 'reverse-split', 'brightness', 'complement', 'luminance', 'saturation', 'hue-match', 'warmth', 'hue-shift', 'farthest', 'contrast'];
 const GRADIENT_TYPES = ['linear', 'radial', 'conic', 'diamond', 'square', 'spiral'] as const;
 const COLOR_SPACES: ColorSpace[] = ['rgb', 'hsl', 'oklab', 'oklch'];
 const IMAGE_PALETTE_MODES: ImagePaletteMode[] = [

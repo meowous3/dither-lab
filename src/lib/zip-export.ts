@@ -10,6 +10,7 @@ function buildParams(image: BulkImage, settings: DitherSettings): DitherParams {
     width: image.width,
     height: image.height,
     source: { type: 'image', imageBuffer: image.buffer, alphaBuffer: image.alphaBuffer },
+    adjustments: effective.adjustments,
     algorithm: effective.algorithm,
     ditherScale: effective.ditherScale,
     patternScale: effective.patternScale,

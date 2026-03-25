@@ -68,20 +68,15 @@ function hexToColor(hex: string): Color {
 }
 
 export function ColorPaletteEditor({ palette, onUpdate, locks, toggleLock }: ColorPaletteEditorProps) {
-  const [enabled, setEnabled] = useState(!!palette);
-
-  const toggle = () => {
-    if (enabled) {
-      setEnabled(false);
-      onUpdate(undefined);
-    } else {
-      setEnabled(true);
+  const handleToggle = (open: boolean) => {
+    if (open && !palette) {
       onUpdate(PRESETS[0].colors);
+    } else if (!open && palette) {
+      onUpdate(undefined);
     }
   };
 
   const applyPreset = (preset: Preset) => {
-    setEnabled(true);
     onUpdate([...preset.colors]);
   };
 
@@ -103,17 +98,12 @@ export function ColorPaletteEditor({ palette, onUpdate, locks, toggleLock }: Col
   };
 
   const headerControls = (
-    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-      <LockToggle locked={locks.has('palette')} onToggle={() => toggleLock('palette')} />
-      <button onClick={toggle} className={`toggle-btn ${enabled ? 'active' : ''}`}>
-        {enabled ? 'ON' : 'OFF'}
-      </button>
-    </span>
+    <LockToggle locked={locks.has('palette')} onToggle={() => toggleLock('palette')} />
   );
 
   return (
-    <CollapsibleGroup title="Custom Palette" defaultOpen={false} headerRight={headerControls}>
-      {enabled && (
+    <CollapsibleGroup title="Custom Palette" defaultOpen={!!palette} headerRight={headerControls} onToggle={handleToggle}>
+      {palette !== undefined && (
         <>
           <div className="preset-row">
             {PRESETS.map((p) => (

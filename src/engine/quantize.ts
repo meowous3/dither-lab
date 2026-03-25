@@ -136,6 +136,35 @@ function lum(r: number, g: number, b: number): number {
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
 
+function sat(r: number, g: number, b: number): number {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max === 0) return 0;
+  return (max - min) / max;
+}
+
+function hueAngle(r: number, g: number, b: number): number {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max === min) return -1; // achromatic
+  const d = max - min;
+  let h = 0;
+  if (max === r) h = ((g - b) / d + 6) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return h * 60;
+}
+
+function hueDiff(h1: number, h2: number): number {
+  if (h1 < 0 || h2 < 0) return 180; // achromatic = max distance
+  let d = Math.abs(h1 - h2);
+  if (d > 180) d = 360 - d;
+  return d;
+}
+
+function warmthValue(r: number, g: number, b: number): number {
+  // warm = more red/yellow, cool = more blue
+  return (r * 2 + g - b * 2);
+}
+
 function hueShift(r: number, g: number, b: number, degrees: number): [number, number, number] {
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   const l = (max + min) / 2;
@@ -227,6 +256,33 @@ export function selectPaletteColor(
       }
       return best;
     }
+    case 'saturation': {
+      const s = sat(r, g, b);
+      let bestDiff = Infinity, best = palette[0];
+      for (const c of palette) {
+        const diff = Math.abs(sat(c.r / 255, c.g / 255, c.b / 255) - s);
+        if (diff < bestDiff) { bestDiff = diff; best = c; }
+      }
+      return best;
+    }
+    case 'hue-match': {
+      const h = hueAngle(r, g, b);
+      let bestDiff = Infinity, best = palette[0];
+      for (const c of palette) {
+        const diff = hueDiff(h, hueAngle(c.r / 255, c.g / 255, c.b / 255));
+        if (diff < bestDiff) { bestDiff = diff; best = c; }
+      }
+      return best;
+    }
+    case 'warmth': {
+      const w = warmthValue(r, g, b);
+      let bestDiff = Infinity, best = palette[0];
+      for (const c of palette) {
+        const diff = Math.abs(warmthValue(c.r / 255, c.g / 255, c.b / 255) - w);
+        if (diff < bestDiff) { bestDiff = diff; best = c; }
+      }
+      return best;
+    }
     case 'hue-shift': {
       const [hr, hg, hb] = hueShift(r, g, b, param);
       return findClosestPaletteColor(hr, hg, hb, palette, distFn);
@@ -290,6 +346,27 @@ export function selectTwoPaletteColors(
       const l = lum(r, g, b);
       const sorted = [...palette].sort((a, b_) =>
         Math.abs(lum(a.r / 255, a.g / 255, a.b / 255) - l) - Math.abs(lum(b_.r / 255, b_.g / 255, b_.b / 255) - l)
+      );
+      return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
+    }
+    case 'saturation': {
+      const s = sat(r, g, b);
+      const sorted = [...palette].sort((a, b_) =>
+        Math.abs(sat(a.r / 255, a.g / 255, a.b / 255) - s) - Math.abs(sat(b_.r / 255, b_.g / 255, b_.b / 255) - s)
+      );
+      return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
+    }
+    case 'hue-match': {
+      const h = hueAngle(r, g, b);
+      const sorted = [...palette].sort((a, b_) =>
+        hueDiff(h, hueAngle(a.r / 255, a.g / 255, a.b / 255)) - hueDiff(h, hueAngle(b_.r / 255, b_.g / 255, b_.b / 255))
+      );
+      return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
+    }
+    case 'warmth': {
+      const w = warmthValue(r, g, b);
+      const sorted = [...palette].sort((a, b_) =>
+        Math.abs(warmthValue(a.r / 255, a.g / 255, a.b / 255) - w) - Math.abs(warmthValue(b_.r / 255, b_.g / 255, b_.b / 255) - w)
       );
       return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
     }

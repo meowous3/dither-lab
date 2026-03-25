@@ -1,6 +1,6 @@
 // Unified dithering entry point
 
-import type { DitherParams, DitherResult, DitherTechnique, ImagePaletteMode, ColorSelectionMode } from './types';
+import type { DitherParams, DitherResult, DitherTechnique, ImagePaletteMode, ColorSelectionMode, ImageAdjustments } from './types';
 import { rasterizeGradient, generateGradientPalette } from './gradient';
 import { orderedDither } from './ordered-dither';
 import { errorDiffusionDither, ERROR_DIFFUSION_ALGORITHMS } from './error-diffusion';
@@ -104,7 +104,7 @@ function generateSepiaPalette(count: number): Color[] {
 
 // --- Hardware preset palettes ---
 
-const PRESET_PALETTES: Record<string, Color[]> = {
+export const PRESET_PALETTES: Record<string, Color[]> = {
   cga: [
     { r: 0, g: 0, b: 0 },       { r: 0, g: 0, b: 170 },
     { r: 0, g: 170, b: 0 },     { r: 0, g: 170, b: 170 },
@@ -179,7 +179,7 @@ const PRESET_PALETTES: Record<string, Color[]> = {
   ],
 };
 
-function generateWebSafePalette(): Color[] {
+export function generateWebSafePalette(): Color[] {
   const palette: Color[] = [];
   const vals = [0, 51, 102, 153, 204, 255];
   for (const r of vals) {
@@ -419,6 +419,69 @@ function applyAlphaThreshold(alpha: Float32Array, threshold: number): Float32Arr
   return out;
 }
 
+function applyAdjustments(buf: Float32Array, adj: ImageAdjustments): void {
+  const { brightness, contrast, saturation, hueRotate, gamma } = adj;
+  const hasBrightness = brightness !== 0;
+  const hasContrast = contrast !== 0;
+  const hasSaturation = saturation !== 0;
+  const hasHue = hueRotate !== 0;
+  const hasGamma = gamma !== 1;
+  if (!hasBrightness && !hasContrast && !hasSaturation && !hasHue && !hasGamma) return;
+
+  const bFactor = brightness / 100;
+  const cFactor = (100 + contrast) / 100;
+  const sFactor = (100 + saturation) / 100;
+  const hRad = hueRotate * Math.PI / 180;
+  const cosH = Math.cos(hRad), sinH = Math.sin(hRad);
+
+  for (let i = 0; i < buf.length; i += 3) {
+    let r = buf[i], g = buf[i + 1], b = buf[i + 2];
+
+    // Gamma
+    if (hasGamma) {
+      r = Math.pow(Math.max(0, r), gamma);
+      g = Math.pow(Math.max(0, g), gamma);
+      b = Math.pow(Math.max(0, b), gamma);
+    }
+
+    // Brightness
+    if (hasBrightness) {
+      r += bFactor; g += bFactor; b += bFactor;
+    }
+
+    // Contrast (around 0.5 midpoint)
+    if (hasContrast) {
+      r = (r - 0.5) * cFactor + 0.5;
+      g = (g - 0.5) * cFactor + 0.5;
+      b = (b - 0.5) * cFactor + 0.5;
+    }
+
+    // Saturation
+    if (hasSaturation) {
+      const l = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = l + (r - l) * sFactor;
+      g = l + (g - l) * sFactor;
+      b = l + (b - l) * sFactor;
+    }
+
+    // Hue rotation (Rodrigues' rotation in YIQ-like space)
+    if (hasHue) {
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      const i2 = 0.596 * r - 0.275 * g - 0.321 * b;
+      const q = 0.212 * r - 0.523 * g + 0.311 * b;
+      const ri = i2 * cosH - q * sinH;
+      const rq = i2 * sinH + q * cosH;
+      r = y + 0.956 * ri + 0.621 * rq;
+      g = y - 0.272 * ri - 0.647 * rq;
+      b = y - 1.107 * ri + 1.704 * rq;
+    }
+
+    buf[i] = Math.max(0, Math.min(1, r));
+    buf[i + 1] = Math.max(0, Math.min(1, g));
+    buf[i + 2] = Math.max(0, Math.min(1, b));
+  }
+}
+
 function bufferToImageData(buf: Float32Array, width: number, height: number, alpha?: Float32Array | null): ImageData {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i++) {
@@ -431,7 +494,7 @@ function bufferToImageData(buf: Float32Array, width: number, height: number, alp
 }
 
 export async function dither(params: DitherParams): Promise<DitherResult> {
-  const { width, height, source, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = params;
+  const { width, height, source, adjustments, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = params;
   let { palette } = params;
 
   const technique = ditherTechnique || 'continuous';
@@ -453,7 +516,10 @@ export async function dither(params: DitherParams): Promise<DitherResult> {
     }
   }
 
-  // Save source for before/after comparison
+  // Apply pre-dither adjustments
+  applyAdjustments(buf, adjustments);
+
+  // Save source for before/after comparison (after adjustments)
   const sourceImageData = bufferToImageData(buf, width, height);
 
   // Downsample to block resolution
@@ -537,6 +603,7 @@ export async function dither(params: DitherParams): Promise<DitherResult> {
   return {
     imageData: bufferToImageData(buf, width, height, finalAlpha),
     sourceImageData,
+    palette: palette ?? [],
     width,
     height,
   };

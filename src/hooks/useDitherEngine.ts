@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { dither } from '../engine/dither';
 import { useDebounce } from './useDebounce';
 import { loadImageFile } from '../lib/image-loader';
-import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode } from '../engine/types';
+import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode, ImageAdjustments } from '../engine/types';
 
 export interface DitherState {
   width: number;
   height: number;
   gradient: GradientConfig;
+  adjustments: ImageAdjustments;
   algorithm: DitherAlgorithm;
   ditherScale: number;
   patternScale: number;
@@ -41,6 +42,7 @@ const DEFAULT_STATE: DitherState = {
     ],
     colorSpace: 'oklab',
   },
+  adjustments: { brightness: 0, contrast: 0, saturation: 0, hueRotate: 0, gamma: 1 },
   algorithm: 'bayer8x8',
   ditherScale: 1,
   patternScale: 1,
@@ -78,7 +80,7 @@ export function useDitherEngine() {
   const debouncedState = useDebounce(state, 50);
 
   useEffect(() => {
-    const { sourceType, imageBuffer, alphaBuffer, gradient, width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, palette, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = debouncedState;
+    const { sourceType, imageBuffer, alphaBuffer, gradient, width, height, adjustments, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, palette, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = debouncedState;
 
     // Skip if image mode but no image loaded yet
     if (sourceType === 'image' && !imageBuffer) return;
@@ -94,6 +96,7 @@ export function useDitherEngine() {
       width,
       height,
       source,
+      adjustments,
       algorithm,
       ditherScale,
       patternScale,
