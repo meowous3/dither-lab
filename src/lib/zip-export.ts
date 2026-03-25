@@ -20,6 +20,7 @@ function buildParams(image: BulkImage, settings: DitherSettings): DitherParams {
     imagePaletteMode: effective.imagePaletteMode,
     palette: effective.palette,
     ditherTechnique: effective.ditherTechnique,
+    techniqueParams: effective.techniqueParams,
     directionAngle: effective.directionAngle,
     alphaThreshold: effective.alphaThreshold,
     colorDistanceMetric: effective.colorDistanceMetric,

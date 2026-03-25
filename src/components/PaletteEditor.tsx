@@ -223,7 +223,7 @@ export function PaletteEditor({ palette, generatedPalette, onUpdate, locks, togg
   );
 
   return (
-    <CollapsibleGroup title="Palette" defaultOpen={!!palette} forceOpen={forceOpen} headerRight={headerControls} onToggle={(open) => {
+    <CollapsibleGroup title="Custom Palette" defaultOpen={!!palette} forceOpen={forceOpen} headerRight={headerControls} onToggle={(open) => {
       if (open && !enabled) {
         setEnabled(true);
         if (!palette) {

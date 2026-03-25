@@ -450,6 +450,10 @@ input[type="color"] {
 }
 .source-filename {
   color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
 }
 .source-hint {
   color: var(--fg2);

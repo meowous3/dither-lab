@@ -81,6 +81,14 @@ export type DitherSource =
   | { type: 'gradient'; gradient: GradientConfig }
   | { type: 'image'; imageBuffer: Float32Array; alphaBuffer?: Float32Array | null };
 
+export interface TechniqueParams {
+  noiseAmount: number;        // 0-2, jitter amplitude for noise-modulated (default 0.5)
+  edgeSensitivity: number;    // 0-1, edge detection threshold (default 0.5)
+  edgeStrength: number;       // 0-1, how much to reduce dithering at edges (default 1)
+  edgeInvert: boolean;        // increase dithering at edges instead (default false)
+  directionalSpread: number;  // 0-1, how strongly direction biases kernel (default 0.5)
+}
+
 export interface ImageAdjustments {
   brightness: number;   // -100 to 100, default 0
   contrast: number;     // -100 to 100, default 0
@@ -103,6 +111,7 @@ export interface DitherParams {
   imagePaletteMode: ImagePaletteMode; // palette generation mode for images
   palette?: Color[];     // optional fixed palette
   ditherTechnique: DitherTechnique; // how the algorithm applies dithering
+  techniqueParams: TechniqueParams;
   directionAngle: number; // 0-360, for directional technique
   alphaThreshold: number; // 0-255, pixels below this alpha become transparent
   colorDistanceMetric: ColorDistanceMetric;

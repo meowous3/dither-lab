@@ -128,7 +128,11 @@ export function errorDiffusionDither(
   colorDistanceMetric: ColorDistanceMetric = 'euclidean-rgb',
   pixelAspectRatio: number = 1,
   colorSelectionMode: ColorSelectionMode = 'nearest',
-  colorSelectionParam: number = 1
+  colorSelectionParam: number = 1,
+  noiseAmount: number = 0.5,
+  edgeStrength: number = 1,
+  edgeInvert: boolean = false,
+  directionalSpread: number = 0.5
 ): void {
   const distFn = getDistanceFn(colorDistanceMetric);
   const par = pixelAspectRatio || 1;
@@ -188,7 +192,7 @@ export function errorDiffusionDither(
 
       // Noise-modulated: add per-pixel jitter before quantizing
       if (technique === 'noise-modulated') {
-        const jitter = (pixelHash(x, y) - 0.5) * 0.15 * ditherStrength;
+        const jitter = (pixelHash(x, y) - 0.5) * noiseAmount * 0.3 * ditherStrength;
         oldR = Math.max(0, Math.min(1, oldR + jitter));
         oldG = Math.max(0, Math.min(1, oldG + jitter));
         oldB = Math.max(0, Math.min(1, oldB + jitter));
@@ -240,10 +244,12 @@ export function errorDiffusionDither(
 
       // Edge-aware: reduce error at edges
       if (technique === 'edge-aware' && edgeMap) {
-        const edgeFactor = 1 - edgeMap[y * width + x];
-        errR *= edgeFactor;
-        errG *= edgeFactor;
-        errB *= edgeFactor;
+        const edge = edgeMap[y * width + x];
+        const factor = edgeInvert ? edge : (1 - edge);
+        const eFactor = 1 - edgeStrength + edgeStrength * factor;
+        errR *= eFactor;
+        errG *= eFactor;
+        errB *= eFactor;
       }
 
       const dir = leftToRight ? 1 : -1;
@@ -260,7 +266,7 @@ export function errorDiffusionDither(
           if (len > 0) {
             alignment = (edx * dirX + edy * dirY) / len;
           }
-          const modifier = Math.max(0.1, (1 + alignment) / 2);
+          const modifier = Math.max(0.1, (1 + alignment * directionalSpread * 2) / (1 + directionalSpread * 2));
           const w = entry.weight * modifier;
           modifiedWeights.push(w);
           totalWeight += w;

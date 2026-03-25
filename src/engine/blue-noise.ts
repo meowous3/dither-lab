@@ -74,7 +74,7 @@ export function getBlueNoiseThreshold(
   y: number,
   ditherScale: number
 ): number {
-  const sx = Math.floor(x / ditherScale) % BLUE_NOISE_SIZE;
-  const sy = Math.floor(y / ditherScale) % BLUE_NOISE_SIZE;
+  const sx = ((Math.floor(x / ditherScale) % BLUE_NOISE_SIZE) + BLUE_NOISE_SIZE) % BLUE_NOISE_SIZE;
+  const sy = ((Math.floor(y / ditherScale) % BLUE_NOISE_SIZE) + BLUE_NOISE_SIZE) % BLUE_NOISE_SIZE;
   return data[sy * BLUE_NOISE_SIZE + sx];
 }

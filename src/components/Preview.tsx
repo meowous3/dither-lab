@@ -26,15 +26,19 @@ export function Preview({ result, rendering, pixelAspectRatio = 1 }: PreviewProp
     const maxDevH = maxH * dpr;
     const fitScale = Math.min(maxDevW / result.width, maxDevH / result.height);
 
-    let devScale: number;
+    // Ensure every source pixel maps to exactly the same number of device pixels.
+    // For upscaling: each source pixel = N device pixels (N = floor of fit scale)
+    // For downscaling: render at 1:1 device pixels (let CSS handle the fit)
+    let devW: number, devH: number;
     if (fitScale >= 1) {
-      devScale = Math.max(1, Math.floor(fitScale));
+      const scale = Math.max(1, Math.floor(fitScale));
+      devW = result.width * scale;
+      devH = result.height * scale;
     } else {
-      devScale = 1 / Math.ceil(1 / fitScale);
+      // At sub-1:1, render at native resolution — CSS will downscale smoothly
+      devW = result.width;
+      devH = result.height;
     }
-
-    const devW = Math.round(result.width * devScale);
-    const devH = Math.round(result.height * devScale);
 
     canvas.width = devW;
     canvas.height = devH;

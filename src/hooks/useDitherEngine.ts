@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { dither } from '../engine/dither';
 import { useDebounce } from './useDebounce';
 import { loadImageFile } from '../lib/image-loader';
-import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode, ImageAdjustments } from '../engine/types';
+import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode, ImageAdjustments, TechniqueParams } from '../engine/types';
 
 export interface DitherState {
   width: number;
@@ -18,6 +18,7 @@ export interface DitherState {
   imagePaletteMode: ImagePaletteMode;
   palette: Color[] | undefined;
   ditherTechnique: DitherTechnique;
+  techniqueParams: TechniqueParams;
   directionAngle: number;
   alphaThreshold: number;
   colorDistanceMetric: ColorDistanceMetric;
@@ -52,6 +53,7 @@ const DEFAULT_STATE: DitherState = {
   imagePaletteMode: 'median-cut',
   palette: undefined,
   ditherTechnique: 'intermediate',
+  techniqueParams: { noiseAmount: 0.5, edgeSensitivity: 0.5, edgeStrength: 1, edgeInvert: false, directionalSpread: 0.5 },
   directionAngle: 0,
   alphaThreshold: 128,
   colorDistanceMetric: 'euclidean-rgb',
@@ -80,7 +82,7 @@ export function useDitherEngine() {
   const debouncedState = useDebounce(state, 50);
 
   useEffect(() => {
-    const { sourceType, imageBuffer, alphaBuffer, gradient, width, height, adjustments, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, palette, ditherTechnique, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = debouncedState;
+    const { sourceType, imageBuffer, alphaBuffer, gradient, width, height, adjustments, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, imagePaletteMode, palette, ditherTechnique, techniqueParams, directionAngle, alphaThreshold, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio } = debouncedState;
 
     // Skip if image mode but no image loaded yet
     if (sourceType === 'image' && !imageBuffer) return;
@@ -106,6 +108,7 @@ export function useDitherEngine() {
       imagePaletteMode,
       palette,
       ditherTechnique,
+      techniqueParams,
       directionAngle,
       alphaThreshold,
       colorDistanceMetric,

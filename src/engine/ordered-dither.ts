@@ -20,7 +20,12 @@ export function orderedDither(
   colorDistanceMetric: ColorDistanceMetric = 'euclidean-rgb',
   pixelAspectRatio: number = 1,
   colorSelectionMode: ColorSelectionMode = 'nearest',
-  colorSelectionParam: number = 1
+  colorSelectionParam: number = 1,
+  noiseAmount: number = 0.5,
+  edgeStrength: number = 1,
+  edgeInvert: boolean = false,
+  directionAngle: number = 0,
+  directionalSpread: number = 0.5
 ): void {
   const matrix = customMatrix ?? getBayerMatrix(matrixSize);
   const distFn = getDistanceFn(colorDistanceMetric);
@@ -28,11 +33,28 @@ export function orderedDither(
   const par = pixelAspectRatio || 1;
   const strange = colorSelectionMode !== 'nearest';
 
+  // Directional: rotate pattern lookup coordinates
+  const isDirectional = technique === 'directional';
+  const rad = directionAngle * Math.PI / 180;
+  const cosA = Math.cos(rad), sinA = Math.sin(rad);
+  // spread controls how much the pattern stretches along the direction
+  // 0 = no stretch (same as non-directional), 1 = max stretch
+  const stretchFactor = 1 + directionalSpread * 3; // 1x to 4x stretch
+
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 3;
-      const mx = (Math.floor(x * par / ditherScale) % size + size) % size;
-      const my = Math.floor(y / ditherScale) % size;
+      let mx: number, my: number;
+      if (isDirectional) {
+        // Rotate coordinates, then stretch along the direction
+        const rx = x * cosA + y * sinA;
+        const ry = -x * sinA + y * cosA;
+        mx = (Math.floor(rx * par / ditherScale) % size + size) % size;
+        my = (Math.floor(ry / (ditherScale * stretchFactor)) % size + size) % size;
+      } else {
+        mx = (Math.floor(x * par / ditherScale) % size + size) % size;
+        my = Math.floor(y / ditherScale) % size;
+      }
       let threshold = matrix[my][mx];
 
       const r = buf[idx];
@@ -41,19 +63,25 @@ export function orderedDither(
 
       let localStrength = ditherStrength;
       if (technique === 'edge-aware' && edgeMap) {
-        localStrength = ditherStrength * (1 - edgeMap[y * width + x]);
+        const edge = edgeMap[y * width + x];
+        const factor = edgeInvert ? edge : (1 - edge);
+        localStrength = ditherStrength * (1 - edgeStrength + edgeStrength * factor);
       }
 
       if (technique === 'noise-modulated') {
-        threshold += (pixelHash(x, y) - 0.5) * 0.5;
+        threshold += (pixelHash(x, y) - 0.5) * noiseAmount;
         threshold = Math.max(0, Math.min(1, threshold));
       }
 
       if (technique === 'intermediate') {
         if (palette) {
-          const [a, bCol, blend] = strange
+          let [a, bCol, blend] = strange
             ? selectTwoPaletteColors(r, g, b, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
             : findTwoClosestPaletteColors(r, g, b, palette, distFn);
+          // Order colors consistently to prevent pattern inversion at color boundaries
+          const keyA = a.r * 65536 + a.g * 256 + a.b;
+          const keyB = bCol.r * 65536 + bCol.g * 256 + bCol.b;
+          if (keyA > keyB) { const tmp = a; a = bCol; bCol = tmp; blend = 1 - blend; }
           const pick = blend > threshold * localStrength ? bCol : a;
           buf[idx]     = pick.r / 255;
           buf[idx + 1] = pick.g / 255;

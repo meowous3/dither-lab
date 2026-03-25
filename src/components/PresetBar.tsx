@@ -12,7 +12,8 @@ interface PresetBarProps {
 const TOP_LEVEL_LOCKS: (keyof DitherState)[] = [
   'algorithm', 'ditherTechnique', 'directionAngle',
   'colorCount', 'ditherScale', 'patternScale', 'ditherStrength',
-  'palette', 'imagePaletteMode', 'colorDistanceMetric', 'colorSelectionMode', 'pixelAspectRatio',
+  'palette', 'imagePaletteMode', 'colorDistanceMetric', 'colorSelectionMode',
+  'colorSelectionParam', 'pixelAspectRatio', 'adjustments', 'techniqueParams',
 ];
 
 // Gradient sub-field lock keys
@@ -209,6 +210,9 @@ function randomGradientPreset(): Partial<DitherState> {
 
   const technique = TECHNIQUES[Math.floor(Math.random() * TECHNIQUES.length)];
   const algorithm = ALGORITHMS[Math.floor(Math.random() * ALGORITHMS.length)];
+  const selMode = Math.random() < 0.3
+    ? COLOR_SELECTION_MODES[Math.floor(Math.random() * COLOR_SELECTION_MODES.length)]
+    : 'nearest';
   return {
     colorCount: 2 + Math.floor(Math.random() * 7), // 2-8
     algorithm,
@@ -216,11 +220,26 @@ function randomGradientPreset(): Partial<DitherState> {
     patternScale: 1 + Math.floor(Math.random() * 4), // 1-4
     ditherStrength: 0.5 + Math.random(), // 0.5-1.5
     ditherTechnique: technique,
+    techniqueParams: {
+      noiseAmount: 0.2 + Math.random() * 1.3,
+      edgeSensitivity: 0.2 + Math.random() * 0.6,
+      edgeStrength: 0.3 + Math.random() * 0.7,
+      edgeInvert: Math.random() < 0.2,
+      directionalSpread: 0.1 + Math.random() * 0.8,
+    },
     directionAngle: Math.floor(Math.random() * 360),
     colorDistanceMetric: COLOR_DISTANCE_METRICS[Math.floor(Math.random() * COLOR_DISTANCE_METRICS.length)],
-    colorSelectionMode: Math.random() < 0.3
-      ? COLOR_SELECTION_MODES[Math.floor(Math.random() * COLOR_SELECTION_MODES.length)]
-      : 'nearest',
+    colorSelectionMode: selMode,
+    colorSelectionParam: selMode === 'split' || selMode === 'reverse-split'
+      ? 1 + Math.floor(Math.random() * 4)
+      : selMode === 'hue-shift' ? Math.floor(Math.random() * 360) : 1,
+    adjustments: {
+      brightness: Math.floor((Math.random() - 0.5) * 40),
+      contrast: Math.floor((Math.random() - 0.5) * 40),
+      saturation: Math.floor((Math.random() - 0.5) * 40),
+      hueRotate: Math.floor(Math.random() * 360),
+      gamma: 0.7 + Math.random() * 0.6,
+    },
     palette: undefined,
     gradient: {
       type: GRADIENT_TYPES[Math.floor(Math.random() * GRADIENT_TYPES.length)],
@@ -234,6 +253,9 @@ function randomGradientPreset(): Partial<DitherState> {
 function randomImagePreset(): Partial<DitherState> {
   const technique = TECHNIQUES[Math.floor(Math.random() * TECHNIQUES.length)];
   const algorithm = ALGORITHMS[Math.floor(Math.random() * ALGORITHMS.length)];
+  const selMode = Math.random() < 0.3
+    ? COLOR_SELECTION_MODES[Math.floor(Math.random() * COLOR_SELECTION_MODES.length)]
+    : 'nearest';
   return {
     colorCount: 2 + Math.floor(Math.random() * 15), // 2-16
     algorithm,
@@ -241,11 +263,26 @@ function randomImagePreset(): Partial<DitherState> {
     patternScale: 1 + Math.floor(Math.random() * 4), // 1-4
     ditherStrength: 0.5 + Math.random(), // 0.5-1.5
     ditherTechnique: technique,
+    techniqueParams: {
+      noiseAmount: 0.2 + Math.random() * 1.3,
+      edgeSensitivity: 0.2 + Math.random() * 0.6,
+      edgeStrength: 0.3 + Math.random() * 0.7,
+      edgeInvert: Math.random() < 0.2,
+      directionalSpread: 0.1 + Math.random() * 0.8,
+    },
     directionAngle: Math.floor(Math.random() * 360),
     colorDistanceMetric: COLOR_DISTANCE_METRICS[Math.floor(Math.random() * COLOR_DISTANCE_METRICS.length)],
-    colorSelectionMode: Math.random() < 0.3
-      ? COLOR_SELECTION_MODES[Math.floor(Math.random() * COLOR_SELECTION_MODES.length)]
-      : 'nearest',
+    colorSelectionMode: selMode,
+    colorSelectionParam: selMode === 'split' || selMode === 'reverse-split'
+      ? 1 + Math.floor(Math.random() * 4)
+      : selMode === 'hue-shift' ? Math.floor(Math.random() * 360) : 1,
+    adjustments: {
+      brightness: Math.floor((Math.random() - 0.5) * 40),
+      contrast: Math.floor((Math.random() - 0.5) * 40),
+      saturation: Math.floor((Math.random() - 0.5) * 40),
+      hueRotate: Math.floor(Math.random() * 360),
+      gamma: 0.7 + Math.random() * 0.6,
+    },
     imagePaletteMode: IMAGE_PALETTE_MODES[Math.floor(Math.random() * IMAGE_PALETTE_MODES.length)],
     palette: undefined,
   };

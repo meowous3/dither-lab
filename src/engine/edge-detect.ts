@@ -4,7 +4,7 @@
  * Compute edge magnitude map from an RGB Float32Array buffer.
  * Returns Float32Array with one value per pixel, normalized 0-1.
  */
-export function computeEdgeMap(buf: Float32Array, w: number, h: number): Float32Array {
+export function computeEdgeMap(buf: Float32Array, w: number, h: number, sensitivity: number = 0.5): Float32Array {
   const edges = new Float32Array(w * h);
   if (w < 3 || h < 3) return edges;
 
@@ -36,11 +36,13 @@ export function computeEdgeMap(buf: Float32Array, w: number, h: number): Float32
     }
   }
 
-  // Normalize to 0-1
+  // Normalize to 0-1, apply sensitivity curve
+  // sensitivity < 0.5 = less sensitive (only strong edges), > 0.5 = more sensitive
   if (maxMag > 0) {
     const inv = 1 / maxMag;
+    const gamma = Math.pow(2, (0.5 - sensitivity) * 4); // 0→high gamma(faint edges killed), 1→low gamma(all edges)
     for (let i = 0; i < edges.length; i++) {
-      edges[i] *= inv;
+      edges[i] = Math.pow(edges[i] * inv, gamma);
     }
   }
 

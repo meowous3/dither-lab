@@ -1,4 +1,4 @@
-import type { ColorDistanceMetric, ColorSelectionMode, DitherAlgorithm } from '../engine/types';
+import type { ColorDistanceMetric, ColorSelectionMode, DitherAlgorithm, ImagePaletteMode } from '../engine/types';
 import { CollapsibleGroup } from './CollapsibleGroup';
 import { LockToggle } from './LockToggle';
 
@@ -11,6 +11,8 @@ const PATTERN_ALGORITHMS = new Set<DitherAlgorithm>([
 interface OutputControlsProps {
   width: number;
   height: number;
+  sourceType: 'gradient' | 'image';
+  imagePaletteMode: ImagePaletteMode;
   algorithm: DitherAlgorithm;
   ditherScale: number;
   patternScale: number;
@@ -36,31 +38,37 @@ const PAR_PRESETS = [
   { label: '8:7 C64 Multicolor', value: 8 / 7 },
 ];
 
-export function OutputControls({ width, height, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio, hasCustomPalette, customPaletteCount, onUpdate, locks, toggleLock }: OutputControlsProps) {
+const FIXED_PALETTE_MODES = new Set<ImagePaletteMode>([
+  'cga', 'gameboy', 'commodore64', 'nes', 'pico8', 'pc9801', 'websafe', 'monochrome',
+]);
+
+export function OutputControls({ width, height, sourceType, imagePaletteMode, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio, hasCustomPalette, customPaletteCount, onUpdate, locks, toggleLock }: OutputControlsProps) {
   return (
     <CollapsibleGroup title="Output">
-      <div className="dimension-row">
-        <label>
-          Width
-          <input
-            type="number"
-            min={8}
-            max={2048}
-            value={width}
-            onChange={(e) => onUpdate({ width: Math.max(8, Math.min(2048, Number(e.target.value))) })}
-          />
-        </label>
-        <label>
-          Height
-          <input
-            type="number"
-            min={8}
-            max={2048}
-            value={height}
-            onChange={(e) => onUpdate({ height: Math.max(8, Math.min(2048, Number(e.target.value))) })}
-          />
-        </label>
-      </div>
+      {sourceType === 'gradient' && (
+        <div className="dimension-row">
+          <label>
+            Width
+            <input
+              type="number"
+              min={8}
+              max={2048}
+              value={width}
+              onChange={(e) => onUpdate({ width: Math.max(8, Math.min(2048, Number(e.target.value))) })}
+            />
+          </label>
+          <label>
+            Height
+            <input
+              type="number"
+              min={8}
+              max={2048}
+              value={height}
+              onChange={(e) => onUpdate({ height: Math.max(8, Math.min(2048, Number(e.target.value))) })}
+            />
+          </label>
+        </div>
+      )}
 
       <label>
         <span className="label-with-lock">
@@ -98,24 +106,33 @@ export function OutputControls({ width, height, algorithm, ditherScale, patternS
         </label>
       )}
 
-      <label className={hasCustomPalette ? 'disabled-control' : ''}>
-        <span className="label-with-lock">
-          Colors
-          {hasCustomPalette && <span className="palette-count-hint">Set by palette ({customPaletteCount})</span>}
-          {!hasCustomPalette && <LockToggle locked={locks.has('colorCount')} onToggle={() => toggleLock('colorCount')} />}
-        </span>
-        <div className="range-row">
-          <input
-            type="range"
-            min={1}
-            max={64}
-            value={hasCustomPalette ? customPaletteCount : colorCount}
-            disabled={hasCustomPalette}
-            onChange={(e) => onUpdate({ colorCount: Number(e.target.value) })}
-          />
-          <span className="range-value">{hasCustomPalette ? customPaletteCount : colorCount}</span>
-        </div>
-      </label>
+      {(() => {
+        const fixedByMode = sourceType === 'image' && FIXED_PALETTE_MODES.has(imagePaletteMode);
+        const locked = hasCustomPalette || fixedByMode;
+        const hint = hasCustomPalette
+          ? `Set by palette (${customPaletteCount})`
+          : fixedByMode ? `Set by ${imagePaletteMode}` : null;
+        return (
+          <label className={locked ? 'disabled-control' : ''}>
+            <span className="label-with-lock">
+              Colors
+              {hint && <span className="palette-count-hint">{hint}</span>}
+              {!locked && <LockToggle locked={locks.has('colorCount')} onToggle={() => toggleLock('colorCount')} />}
+            </span>
+            <div className="range-row">
+              <input
+                type="range"
+                min={1}
+                max={64}
+                value={hasCustomPalette ? customPaletteCount : colorCount}
+                disabled={locked}
+                onChange={(e) => onUpdate({ colorCount: Number(e.target.value) })}
+              />
+              <span className="range-value">{hasCustomPalette ? customPaletteCount : colorCount}</span>
+            </div>
+          </label>
+        );
+      })()}
 
       <label>
         <span className="label-with-lock">

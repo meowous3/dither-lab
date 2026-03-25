@@ -227,7 +227,7 @@ export function App() {
       const settingsKeys: (keyof DitherSettings)[] = [
         'gradient', 'adjustments', 'algorithm', 'ditherScale', 'patternScale', 'colorCount',
         'ditherStrength', 'gammaCorrection', 'imagePaletteMode',
-        'palette', 'ditherTechnique', 'directionAngle', 'alphaThreshold',
+        'palette', 'ditherTechnique', 'techniqueParams', 'directionAngle', 'alphaThreshold',
         'colorDistanceMetric', 'colorSelectionMode', 'colorSelectionParam', 'pixelAspectRatio',
       ];
       for (const key of settingsKeys) {
@@ -386,14 +386,18 @@ export function App() {
         <TechniquePicker
           value={state.ditherTechnique}
           directionAngle={state.directionAngle}
+          techniqueParams={state.techniqueParams}
           onChange={(ditherTechnique) => handleUpdate({ ditherTechnique })}
           onAngleChange={(directionAngle) => handleUpdate({ directionAngle })}
+          onParamsChange={(techniqueParams) => handleUpdate({ techniqueParams })}
           locks={locks}
           toggleLock={toggleLock}
         />
         <OutputControls
           width={state.width}
           height={state.height}
+          sourceType={state.sourceType}
+          imagePaletteMode={state.imagePaletteMode}
           algorithm={state.algorithm}
           ditherScale={state.ditherScale}
           patternScale={state.patternScale}
