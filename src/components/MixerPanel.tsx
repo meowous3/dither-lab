@@ -120,9 +120,9 @@ export function MixerPanel({ mixer, onUpdate, currentAlgorithm, currentTechnique
         {BLEND_MODES.find(m => m.id === mixer.blendMode)?.desc}
       </div>
 
-      {mixer.blendMode === 'sequential' && mixer.perLayerColorSelection && (
+      {(mixer.blendMode === 'sequential' || mixer.blendMode === 'threshold-blend') && (
         <label>
-          Sequential Color Mode
+          Color Mode
           <select value={mixer.sequentialColorMode} onChange={(e) => setMixer({ sequentialColorMode: e.target.value as SequentialColorMode })}>
             <option value="dominant-bias">Dominant Bias</option>
             <option value="weighted-vote">Weighted Vote</option>

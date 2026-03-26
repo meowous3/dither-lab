@@ -11,7 +11,7 @@ interface AlgorithmPickerProps {
 }
 
 const ALGORITHMS: { id: DitherAlgorithm; label: string; desc: string }[] = [
-  { id: 'none',               label: 'None',               desc: 'Nearest color, no dithering' },
+  { id: 'none',               label: 'Reduce Only',         desc: 'Snap to palette, no dithering' },
   { id: 'bayer2x2',           label: 'Bayer 2x2',          desc: 'Smallest pattern, visible grid' },
   { id: 'bayer4x4',           label: 'Bayer 4x4',          desc: 'Balanced pattern and smoothness' },
   { id: 'bayer8x8',           label: 'Bayer 8x8',          desc: 'Classic smooth cross-hatch' },

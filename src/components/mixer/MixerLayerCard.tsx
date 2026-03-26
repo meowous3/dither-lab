@@ -11,7 +11,7 @@ interface MixerLayerCardProps {
 }
 
 const ALGORITHMS: { id: DitherAlgorithm; label: string }[] = [
-  { id: 'none', label: 'None' },
+  { id: 'none', label: 'Reduce Only' },
   { id: 'bayer2x2', label: 'Bayer 2x2' },
   { id: 'bayer4x4', label: 'Bayer 4x4' },
   { id: 'bayer8x8', label: 'Bayer 8x8' },
@@ -30,7 +30,6 @@ const ALGORITHMS: { id: DitherAlgorithm; label: string }[] = [
 ];
 
 const TECHNIQUES: { id: DitherTechnique; label: string }[] = [
-  { id: 'reduce-only', label: 'Reduce Only' },
   { id: 'intermediate', label: 'Intermediate' },
   { id: 'continuous', label: 'Continuous' },
   { id: 'noise-modulated', label: 'Noise-Mod' },

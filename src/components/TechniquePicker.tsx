@@ -15,7 +15,6 @@ interface TechniquePickerProps {
 }
 
 const TECHNIQUES: { id: DitherTechnique; label: string; desc: string }[] = [
-  { id: 'reduce-only',     label: 'Reduce Only',     desc: 'Snap to palette, no dithering' },
   { id: 'intermediate',    label: 'Intermediate',    desc: 'Pick between 2 closest colors' },
   { id: 'continuous',      label: 'Continuous',      desc: 'Bias pixel, find closest globally' },
   { id: 'noise-modulated', label: 'Noise-Modulated', desc: 'Per-pixel jitter breaks patterns' },

@@ -190,7 +190,7 @@ const IMAGE_PALETTE_MODES: ImagePaletteMode[] = [
   'cga', 'gameboy', 'commodore64', 'nes', 'pico8', 'pc9801',
 ];
 const TECHNIQUES: DitherTechnique[] = [
-  'reduce-only', 'intermediate', 'continuous', 'noise-modulated', 'edge-aware', 'directional',
+  'intermediate', 'continuous', 'noise-modulated', 'edge-aware', 'directional',
 ];
 
 function randomColor(): { r: number; g: number; b: number } {
