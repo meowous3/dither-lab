@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [master]
+    branches: [master, experimental]
 
 permissions:
   contents: read
@@ -21,15 +21,30 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: master
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+
+      # Build master (root)
       - run: npm ci
       - run: npm run build
+      - run: mkdir -p _site && cp -r dist/* _site/
+
+      # Build experimental (/experimental/)
+      - uses: actions/checkout@v4
+        with:
+          ref: experimental
+          path: _experimental
+      - run: cd _experimental && npm ci && npx vite build --base /dither-lab/experimental/
+      - run: mkdir -p _site/experimental && cp -r _experimental/dist/* _site/experimental/
+
       - uses: actions/configure-pages@v4
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
