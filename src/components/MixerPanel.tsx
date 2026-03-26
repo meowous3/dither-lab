@@ -1,5 +1,6 @@
 import type { MixerConfig, MixerLayer, MixerBlendMode, SequentialColorMode, DitherAlgorithm, DitherTechnique, TechniqueParams } from '../engine/types';
 import { MixerLayerCard } from './mixer/MixerLayerCard';
+import { CurvesEditor } from './mixer/CurvesEditor';
 
 interface MixerPanelProps {
   mixer: MixerConfig;
@@ -153,6 +154,14 @@ export function MixerPanel({ mixer, onUpdate, currentAlgorithm, currentTechnique
       </div>
 
       <button onClick={addLayer} className="add-color-btn">+ Add Layer</button>
+
+      {mixer.blendMode === 'curves' && (
+        <CurvesEditor
+          curves={mixer.curves || []}
+          layerCount={mixer.layers.length}
+          onChange={(curves) => setMixer({ curves })}
+        />
+      )}
     </div>
   );
 }

@@ -11,6 +11,14 @@
 - The scalar bias + find-nearest approach doesn't align with palette color directions, causing stray dots and irregular patterns
 - Intermediate (luminance-bracketing) fix doesn't apply to continuous since it uses a fundamentally different approach
 
+## Curves Rework
+- Curves should NOT be a separate blend mode — should be a modifier/effect that works on top of any blend mode
+- Each layer has a priority curve (X = brightness, Y = priority)
+- Original undithered image competes as an implicit layer — if no layer has high enough priority, original shows through
+- Interpolation modes for ambiguous/overlapping priority zones (hard, soft, etc.)
+- Per-pixel weight maps derived from curves, fed into whatever blend mode is active
+- Per-channel (R/G/B) curve overrides for fine control
+
 ## Mixer Phases Remaining
-- Phase 4: Region map (2D brightness×saturation paintable canvas) + Curves (SVG transfer function editor)
-- Phase 5: Polish (presets, URL serialization, bulk support, Web Workers, drag-and-drop layer reorder)
+- Region map (2D brightness×saturation paintable canvas) — deprioritized
+- Polish (presets, URL serialization, bulk support, Web Workers, drag-and-drop layer reorder)

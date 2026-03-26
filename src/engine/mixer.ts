@@ -3,6 +3,8 @@
 import type { MixerConfig, MixerLayer, Color, ColorDistanceMetric, ColorSelectionMode, SequentialColorMode, ChannelGroup } from './types';
 import { ditherLayer } from './dither-layer';
 import { findClosestPaletteColor, getDistanceFn, pixelHash, quantizeChannel, selectPaletteColor } from './quantize';
+import { evaluateCurve, defaultCurvePoints } from './curve-eval';
+import type { MixerCurve, CurveChannel, CurveControlPoint } from './types';
 import { getBayerMatrix } from './bayer';
 import { getPatternMatrix } from './patterns';
 import { loadBlueNoise, getBlueNoiseThreshold } from './blue-noise';
@@ -77,6 +79,9 @@ export async function applyMixer(
       break;
     case 'channel-split':
       result = await channelSplit(buf, w, h, enabledLayers, colorCount, palette, pixelAspectRatio);
+      break;
+    case 'curves':
+      result = await curvesBlend(buf, w, h, enabledLayers, colorCount, palette, pixelAspectRatio, config.curves || []);
       break;
     default:
       result = await outputBlend(buf, w, h, enabledLayers, colorCount, palette, pixelAspectRatio);
@@ -596,6 +601,68 @@ async function extractBiasMap(
   }
 
   return biasMap;
+}
+
+/** Curves blend: per-pixel blend weights controlled by transfer function curves.
+ *  Each layer has curves (master + R/G/B) that map pixel brightness/channel
+ *  values to blend weights. */
+async function curvesBlend(
+  inputBuf: Float32Array, width: number, height: number,
+  layers: MixerLayer[], colorCount: number, palette: Color[] | undefined,
+  pixelAspectRatio: number,
+  curves: MixerCurve[],
+): Promise<Float32Array> {
+  const totalPixels = width * height;
+  const layerBufs = await runAllLayers(inputBuf, width, height, layers, colorCount, palette, pixelAspectRatio);
+
+  // Pre-lookup curves per layer — check which channels have explicit curves
+  const getCurvePoints = (layerIdx: number, channel: CurveChannel): CurveControlPoint[] | null => {
+    const found = curves.find(c => c.layerIndex === layerIdx && c.channel === channel);
+    return found?.points ?? null;
+  };
+
+  const layerCurves = layers.map((_, li) => ({
+    master: getCurvePoints(li, 'master') ?? defaultCurvePoints(),
+    red: getCurvePoints(li, 'red'),
+    green: getCurvePoints(li, 'green'),
+    blue: getCurvePoints(li, 'blue'),
+  }));
+
+  const result = new Float32Array(totalPixels * 3);
+
+  for (let i = 0; i < totalPixels; i++) {
+    const inR = inputBuf[i * 3], inG = inputBuf[i * 3 + 1], inB = inputBuf[i * 3 + 2];
+    const brightness = 0.299 * inR + 0.587 * inG + 0.114 * inB;
+
+    let totalWR = 0, totalWG = 0, totalWB = 0;
+    let outR = 0, outG = 0, outB = 0;
+
+    for (let li = 0; li < layers.length; li++) {
+      const lc = layerCurves[li];
+
+      // Master curve: maps brightness → blend weight
+      const masterW = evaluateCurve(lc.master, brightness) * layers[li].weight;
+
+      // Per-channel: only override if explicitly set, otherwise use master
+      const wR = lc.red ? evaluateCurve(lc.red, inR) * layers[li].weight : masterW;
+      const wG = lc.green ? evaluateCurve(lc.green, inG) * layers[li].weight : masterW;
+      const wB = lc.blue ? evaluateCurve(lc.blue, inB) * layers[li].weight : masterW;
+
+      const buf = layerBufs[li];
+      outR += buf[i * 3] * wR;
+      outG += buf[i * 3 + 1] * wG;
+      outB += buf[i * 3 + 2] * wB;
+      totalWR += wR;
+      totalWG += wG;
+      totalWB += wB;
+    }
+
+    result[i * 3] = totalWR > 0 ? outR / totalWR : inR;
+    result[i * 3 + 1] = totalWG > 0 ? outG / totalWG : inG;
+    result[i * 3 + 2] = totalWB > 0 ? outB / totalWB : inB;
+  }
+
+  return result;
 }
 
 // --- Helpers ---

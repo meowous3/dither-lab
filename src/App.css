@@ -973,6 +973,50 @@ input[type="color"] {
 }
 .mixer-layer-channel select { flex: 1; font-size: 11px; padding: 3px 4px; }
 .mixer-layer-details label { font-size: 11px; }
+/* Curves editor */
+.curves-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.curves-layer-tabs, .curves-channel-tabs {
+  display: flex;
+  gap: 2px;
+}
+.curves-tab {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-bottom: 2px solid transparent;
+  color: var(--fg2);
+  border-radius: 3px 3px 0 0;
+  padding: 3px 8px;
+  font-size: 10px;
+  cursor: pointer;
+  flex: 1;
+  text-align: center;
+}
+.curves-tab.active {
+  color: var(--fg);
+  border-color: var(--border);
+}
+.curves-tab:hover { color: var(--fg); }
+.curves-reset {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 9px;
+}
+.curves-svg {
+  display: block;
+  margin: 0 auto;
+  cursor: crosshair;
+}
+.curves-hint {
+  font-size: 10px;
+  color: var(--fg2);
+  text-align: center;
+}
+
 .mixer-active-hint {
   font-size: 11px;
   color: var(--accent);
