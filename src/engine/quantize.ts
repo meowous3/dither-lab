@@ -266,11 +266,22 @@ export function selectPaletteColor(
       return best;
     }
     case 'hue-match': {
-      const h = hueAngle(r, g, b);
-      let bestDiff = Infinity, best = palette[0];
+      // Match primarily by hue, with luminance as tiebreaker to preserve tonal structure
+      const pixH = hueAngle(r, g, b);
+      const pixL = lum(r, g, b);
+      const pixS = sat(r, g, b);
+      let bestScore = Infinity, best = palette[0];
       for (const c of palette) {
-        const diff = hueDiff(h, hueAngle(c.r / 255, c.g / 255, c.b / 255));
-        if (diff < bestDiff) { bestDiff = diff; best = c; }
+        const cr = c.r / 255, cg = c.g / 255, cb = c.b / 255;
+        const cL = lum(cr, cg, cb);
+        const cS = sat(cr, cg, cb);
+        // Hue component (0-180 range, weighted heavily)
+        const hDist = (pixS < 0.05 || cS < 0.05) ? 0 : hueDiff(pixH, hueAngle(cr, cg, cb));
+        // Luminance component (0-1 range, keeps tonal structure)
+        const lDist = Math.abs(pixL - cL) * 360;
+        // Combined: hue dominates but luminance prevents wild brightness jumps
+        const score = hDist + lDist * 0.3;
+        if (score < bestScore) { bestScore = score; best = c; }
       }
       return best;
     }
@@ -357,10 +368,19 @@ export function selectTwoPaletteColors(
       return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
     }
     case 'hue-match': {
-      const h = hueAngle(r, g, b);
-      const sorted = [...palette].sort((a, b_) =>
-        hueDiff(h, hueAngle(a.r / 255, a.g / 255, a.b / 255)) - hueDiff(h, hueAngle(b_.r / 255, b_.g / 255, b_.b / 255))
-      );
+      const pixH = hueAngle(r, g, b);
+      const pixL = lum(r, g, b);
+      const pixS = sat(r, g, b);
+      const sorted = [...palette].sort((a, b_) => {
+        const score = (c: Color) => {
+          const cr = c.r / 255, cg = c.g / 255, cb = c.b / 255;
+          const cS = sat(cr, cg, cb);
+          const hDist = (pixS < 0.05 || cS < 0.05) ? 0 : hueDiff(pixH, hueAngle(cr, cg, cb));
+          const lDist = Math.abs(pixL - lum(cr, cg, cb)) * 360;
+          return hDist + lDist * 0.3;
+        };
+        return score(a) - score(b_);
+      });
       return [sorted[0], sorted[Math.min(1, sorted.length - 1)], 0.5];
     }
     case 'warmth': {

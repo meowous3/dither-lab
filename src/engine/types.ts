@@ -118,6 +118,75 @@ export interface DitherParams {
   colorSelectionMode: ColorSelectionMode;
   colorSelectionParam: number; // mode-specific: split=rank(1-16), hue-shift=degrees(0-360)
   pixelAspectRatio: number; // pixel width/height, <1 = tall pixels (e.g. CGA), >1 = wide
+  mixer?: MixerConfig;
+}
+
+// --- Mixer types ---
+
+export type MixerBlendMode =
+  | 'output-blend'
+  | 'decision-blend'
+  | 'sequential'
+  | 'threshold-blend'
+  | 'region-mapped'
+  | 'feedback'
+  | 'channel-split'
+  | 'curves';
+
+export interface MixerLayer {
+  id: string;
+  algorithm: DitherAlgorithm;
+  ditherTechnique: DitherTechnique;
+  techniqueParams: TechniqueParams;
+  directionAngle: number;
+  ditherStrength: number;
+  ditherScale: number;
+  patternScale: number;
+  colorDistanceMetric: ColorDistanceMetric;
+  colorSelectionMode: ColorSelectionMode;
+  colorSelectionParam: number;
+  weight: number;
+  enabled: boolean;
+}
+
+export type ChannelGroup =
+  | 'red' | 'green' | 'blue'
+  | 'cyan' | 'magenta' | 'yellow'
+  | 'luminance'
+  | 'hue-range';
+
+export interface ChannelAssignment {
+  layerIndex: number;
+  channel: ChannelGroup;
+  hueMin?: number;
+  hueMax?: number;
+}
+
+export interface CurveControlPoint {
+  x: number;
+  y: number;
+}
+
+export type CurveChannel = 'master' | 'red' | 'green' | 'blue';
+
+export interface MixerCurve {
+  layerIndex: number;
+  channel: CurveChannel;
+  points: CurveControlPoint[];
+}
+
+export type SequentialColorMode = 'single' | 'weighted-vote' | 'dominant-bias' | 'two-pass';
+
+export interface MixerConfig {
+  enabled: boolean;
+  blendMode: MixerBlendMode;
+  pixelScale: number; // output block resolution 1-16
+  perLayerColorSelection: boolean; // when true, each layer uses its own color settings
+  sequentialColorMode: SequentialColorMode;
+  layers: MixerLayer[];
+  regionMapCanvas?: Float32Array;
+  channelAssignments?: ChannelAssignment[];
+  curves?: MixerCurve[];
 }
 
 export interface DitherResult {

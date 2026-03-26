@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { useDitherEngine } from './hooks/useDitherEngine';
 import { useBulkImages } from './hooks/useBulkImages';
 import { Preview } from './components/Preview';
+import { MixerPanel } from './components/MixerPanel';
 import { SourcePicker } from './components/SourcePicker';
 import { GradientControls } from './components/GradientControls';
 import { ImageAdjustmentsPanel } from './components/ImageAdjustments';
@@ -323,6 +324,17 @@ export function App() {
 
   return (
     <div className="app">
+      <MixerPanel
+        mixer={state.mixer}
+        onUpdate={(mixer) => handleUpdate({ mixer })}
+        currentAlgorithm={state.algorithm}
+        currentTechnique={state.ditherTechnique}
+        currentTechniqueParams={state.techniqueParams}
+        currentDirectionAngle={state.directionAngle}
+        currentDitherStrength={state.ditherStrength}
+        currentDitherScale={state.ditherScale}
+        currentPatternScale={state.patternScale}
+      />
       <div className="panel-left">
         <Preview result={result} rendering={rendering} pixelAspectRatio={state.pixelAspectRatio} />
       </div>
@@ -377,22 +389,26 @@ export function App() {
           adjustments={state.adjustments}
           onUpdate={(adjustments) => handleUpdate({ adjustments })}
         />
-        <AlgorithmPicker
-          value={state.algorithm}
-          onChange={(algorithm) => handleUpdate({ algorithm })}
-          locks={locks}
-          toggleLock={toggleLock}
-        />
-        <TechniquePicker
-          value={state.ditherTechnique}
-          directionAngle={state.directionAngle}
-          techniqueParams={state.techniqueParams}
-          onChange={(ditherTechnique) => handleUpdate({ ditherTechnique })}
-          onAngleChange={(directionAngle) => handleUpdate({ directionAngle })}
-          onParamsChange={(techniqueParams) => handleUpdate({ techniqueParams })}
-          locks={locks}
-          toggleLock={toggleLock}
-        />
+        {!state.mixer.enabled && (
+          <>
+            <AlgorithmPicker
+              value={state.algorithm}
+              onChange={(algorithm) => handleUpdate({ algorithm })}
+              locks={locks}
+              toggleLock={toggleLock}
+            />
+            <TechniquePicker
+              value={state.ditherTechnique}
+              directionAngle={state.directionAngle}
+              techniqueParams={state.techniqueParams}
+              onChange={(ditherTechnique) => handleUpdate({ ditherTechnique })}
+              onAngleChange={(directionAngle) => handleUpdate({ directionAngle })}
+              onParamsChange={(techniqueParams) => handleUpdate({ techniqueParams })}
+              locks={locks}
+              toggleLock={toggleLock}
+            />
+          </>
+        )}
         <OutputControls
           width={state.width}
           height={state.height}
@@ -410,6 +426,23 @@ export function App() {
           colorSelectionMode={state.colorSelectionMode}
           colorSelectionParam={state.colorSelectionParam}
           pixelAspectRatio={state.pixelAspectRatio}
+          mixerActive={state.mixer.enabled}
+          perLayerColorSelection={state.mixer.perLayerColorSelection}
+          onTogglePerLayerColor={() => {
+            const mixer = { ...state.mixer };
+            const enabling = !mixer.perLayerColorSelection;
+            mixer.perLayerColorSelection = enabling;
+            if (enabling) {
+              // Copy current main settings to all layers
+              mixer.layers = mixer.layers.map(l => ({
+                ...l,
+                colorDistanceMetric: state.colorDistanceMetric,
+                colorSelectionMode: state.colorSelectionMode,
+                colorSelectionParam: state.colorSelectionParam,
+              }));
+            }
+            handleUpdate({ mixer });
+          }}
           hasCustomPalette={state.palette !== undefined}
           customPaletteCount={state.palette?.length ?? 0}
           onUpdate={handleUpdate}

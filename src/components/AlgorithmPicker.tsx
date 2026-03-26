@@ -7,6 +7,7 @@ interface AlgorithmPickerProps {
   onChange: (alg: DitherAlgorithm) => void;
   locks: Set<string>;
   toggleLock: (key: string) => void;
+  disabled?: boolean;
 }
 
 const ALGORITHMS: { id: DitherAlgorithm; label: string; desc: string }[] = [
@@ -28,10 +29,10 @@ const ALGORITHMS: { id: DitherAlgorithm; label: string; desc: string }[] = [
   { id: 'blue-noise',         label: 'Blue Noise',           desc: 'Organic, no visible grid' },
 ];
 
-export function AlgorithmPicker({ value, onChange, locks, toggleLock }: AlgorithmPickerProps) {
+export function AlgorithmPicker({ value, onChange, locks, toggleLock, disabled }: AlgorithmPickerProps) {
   return (
     <CollapsibleGroup title="Algorithm" headerRight={<LockToggle locked={locks.has('algorithm')} onToggle={() => toggleLock('algorithm')} />}>
-      <div className="algorithm-grid">
+          <div className="algorithm-grid">
         {ALGORITHMS.map((alg) => (
           <button
             key={alg.id}

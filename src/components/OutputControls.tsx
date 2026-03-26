@@ -25,6 +25,9 @@ interface OutputControlsProps {
   colorSelectionMode: ColorSelectionMode;
   colorSelectionParam: number;
   pixelAspectRatio: number;
+  mixerActive: boolean;
+  perLayerColorSelection: boolean;
+  onTogglePerLayerColor: () => void;
   hasCustomPalette: boolean;
   customPaletteCount: number;
   onUpdate: (partial: Record<string, unknown>) => void;
@@ -42,7 +45,7 @@ const FIXED_PALETTE_MODES = new Set<ImagePaletteMode>([
   'cga', 'gameboy', 'commodore64', 'nes', 'pico8', 'pc9801', 'websafe', 'monochrome',
 ]);
 
-export function OutputControls({ width, height, sourceType, imagePaletteMode, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio, hasCustomPalette, customPaletteCount, onUpdate, locks, toggleLock }: OutputControlsProps) {
+export function OutputControls({ width, height, sourceType, imagePaletteMode, algorithm, ditherScale, patternScale, colorCount, ditherStrength, gammaCorrection, alphaThreshold, hasAlpha, colorDistanceMetric, colorSelectionMode, colorSelectionParam, pixelAspectRatio, mixerActive, perLayerColorSelection, onTogglePerLayerColor, hasCustomPalette, customPaletteCount, onUpdate, locks, toggleLock }: OutputControlsProps) {
   return (
     <CollapsibleGroup title="Output">
       {sourceType === 'gradient' && (
@@ -70,40 +73,34 @@ export function OutputControls({ width, height, sourceType, imagePaletteMode, al
         </div>
       )}
 
-      <label>
-        <span className="label-with-lock">
-          Dither Scale
-          <LockToggle locked={locks.has('ditherScale')} onToggle={() => toggleLock('ditherScale')} />
-        </span>
-        <div className="range-row">
-          <input
-            type="range"
-            min={1}
-            max={16}
-            value={ditherScale}
-            onChange={(e) => onUpdate({ ditherScale: Number(e.target.value) })}
-          />
-          <span className="range-value">{ditherScale}px</span>
-        </div>
-      </label>
+      {!mixerActive && (
+        <>
+          <label>
+            <span className="label-with-lock">
+              Dither Scale
+              <LockToggle locked={locks.has('ditherScale')} onToggle={() => toggleLock('ditherScale')} />
+            </span>
+            <div className="range-row">
+              <input type="range" min={1} max={16} value={ditherScale}
+                onChange={(e) => onUpdate({ ditherScale: Number(e.target.value) })} />
+              <span className="range-value">{ditherScale}px</span>
+            </div>
+          </label>
 
-      {PATTERN_ALGORITHMS.has(algorithm) && (
-        <label>
-          <span className="label-with-lock">
-            Pattern Scale
-            <LockToggle locked={locks.has('patternScale')} onToggle={() => toggleLock('patternScale')} />
-          </span>
-          <div className="range-row">
-            <input
-              type="range"
-              min={1}
-              max={16}
-              value={patternScale}
-              onChange={(e) => onUpdate({ patternScale: Number(e.target.value) })}
-            />
-            <span className="range-value">{patternScale}x</span>
-          </div>
-        </label>
+          {PATTERN_ALGORITHMS.has(algorithm) && (
+            <label>
+              <span className="label-with-lock">
+                Pattern Scale
+                <LockToggle locked={locks.has('patternScale')} onToggle={() => toggleLock('patternScale')} />
+              </span>
+              <div className="range-row">
+                <input type="range" min={1} max={16} value={patternScale}
+                  onChange={(e) => onUpdate({ patternScale: Number(e.target.value) })} />
+                <span className="range-value">{patternScale}x</span>
+              </div>
+            </label>
+          )}
+        </>
       )}
 
       {(() => {
@@ -134,80 +131,92 @@ export function OutputControls({ width, height, sourceType, imagePaletteMode, al
         );
       })()}
 
-      <label>
-        <span className="label-with-lock">
-          Transition
-          <LockToggle locked={locks.has('ditherStrength')} onToggle={() => toggleLock('ditherStrength')} />
-        </span>
-        <div className="range-row">
-          <input
-            type="range"
-            min={0}
-            max={200}
-            value={Math.round(ditherStrength * 100)}
-            onChange={(e) => onUpdate({ ditherStrength: Number(e.target.value) / 100 })}
-          />
-          <span className="range-value">{Math.round(ditherStrength * 100)}%</span>
-        </div>
-      </label>
-
-      <label>
-        <span className="label-with-lock">
-          Color Distance
-          <LockToggle locked={locks.has('colorDistanceMetric')} onToggle={() => toggleLock('colorDistanceMetric')} />
-        </span>
-        <select
-          value={colorDistanceMetric}
-          onChange={(e) => onUpdate({ colorDistanceMetric: e.target.value })}
-        >
-          <option value="euclidean-rgb">Euclidean RGB</option>
-          <option value="redmean">Redmean (weighted)</option>
-          <option value="cie76">CIE76 (Lab)</option>
-        </select>
-      </label>
-
-      <label>
-        <span className="label-with-lock">
-          Color Selection
-          <LockToggle locked={locks.has('colorSelectionMode')} onToggle={() => toggleLock('colorSelectionMode')} />
-        </span>
-        <select
-          value={colorSelectionMode}
-          onChange={(e) => onUpdate({ colorSelectionMode: e.target.value })}
-        >
-          <option value="nearest">Nearest (standard)</option>
-          <option value="split">Split (Nth closest)</option>
-          <option value="reverse-split">Reverse Split (Nth farthest)</option>
-          <option value="brightness">Brightness Rank</option>
-          <option value="complement">Complement (flip then match)</option>
-          <option value="luminance">Luminance (brightness only)</option>
-          <option value="saturation">Saturation (intensity only)</option>
-          <option value="hue-match">Hue (color angle only)</option>
-          <option value="warmth">Warmth (warm vs cool)</option>
-          <option value="hue-shift">Hue Shift (adjustable angle)</option>
-          <option value="farthest">Farthest (most distant)</option>
-          <option value="contrast">Contrast (max brightness gap)</option>
-        </select>
-      </label>
-
-      {(colorSelectionMode === 'split' || colorSelectionMode === 'reverse-split') && (
+      {!mixerActive && (
         <label>
-          Rank
+          <span className="label-with-lock">
+            Transition
+            <LockToggle locked={locks.has('ditherStrength')} onToggle={() => toggleLock('ditherStrength')} />
+          </span>
           <div className="range-row">
-            <input type="range" min={1} max={16} value={colorSelectionParam} onChange={(e) => onUpdate({ colorSelectionParam: Number(e.target.value) })} />
-            <span className="range-value">{colorSelectionParam}</span>
+            <input type="range" min={0} max={200} value={Math.round(ditherStrength * 100)}
+              onChange={(e) => onUpdate({ ditherStrength: Number(e.target.value) / 100 })} />
+            <span className="range-value">{Math.round(ditherStrength * 100)}%</span>
           </div>
         </label>
       )}
 
-      {colorSelectionMode === 'hue-shift' && (
-        <label>
-          Angle
-          <div className="range-row">
-            <input type="range" min={0} max={360} value={colorSelectionParam} onChange={(e) => onUpdate({ colorSelectionParam: Number(e.target.value) })} />
-            <span className="range-value">{colorSelectionParam}°</span>
-          </div>
+      {mixerActive && (
+        <label className="checkbox-row">
+          <input type="checkbox" checked={perLayerColorSelection} onChange={onTogglePerLayerColor} />
+          Per-layer color selection
         </label>
+      )}
+
+      {!(mixerActive && perLayerColorSelection) && (
+        <>
+          <label>
+            <span className="label-with-lock">
+              Color Distance
+              {!mixerActive && <LockToggle locked={locks.has('colorDistanceMetric')} onToggle={() => toggleLock('colorDistanceMetric')} />}
+            </span>
+            <select
+              value={colorDistanceMetric}
+              onChange={(e) => onUpdate({ colorDistanceMetric: e.target.value })}
+            >
+              <option value="euclidean-rgb">Euclidean RGB</option>
+              <option value="redmean">Redmean (weighted)</option>
+              <option value="cie76">CIE76 (Lab)</option>
+            </select>
+          </label>
+
+          <label>
+            <span className="label-with-lock">
+              Color Selection
+              {!mixerActive && <LockToggle locked={locks.has('colorSelectionMode')} onToggle={() => toggleLock('colorSelectionMode')} />}
+            </span>
+            <select
+              value={colorSelectionMode}
+              onChange={(e) => onUpdate({ colorSelectionMode: e.target.value })}
+            >
+              <option value="nearest">Nearest (standard)</option>
+              <option value="split">Split (Nth closest)</option>
+              <option value="reverse-split">Reverse Split (Nth farthest)</option>
+              <option value="brightness">Brightness Rank</option>
+              <option value="complement">Complement (flip then match)</option>
+              <option value="luminance">Luminance (brightness only)</option>
+              <option value="saturation">Saturation (intensity only)</option>
+              <option value="hue-match">Hue (color angle only)</option>
+              <option value="warmth">Warmth (warm vs cool)</option>
+              <option value="hue-shift">Hue Shift (adjustable angle)</option>
+              <option value="farthest">Farthest (most distant)</option>
+              <option value="contrast">Contrast (max brightness gap)</option>
+            </select>
+          </label>
+
+          {(colorSelectionMode === 'split' || colorSelectionMode === 'reverse-split') && (
+            <label>
+              Rank
+              <div className="range-row">
+                <input type="range" min={1} max={16} value={colorSelectionParam} onChange={(e) => onUpdate({ colorSelectionParam: Number(e.target.value) })} />
+                <span className="range-value">{colorSelectionParam}</span>
+              </div>
+            </label>
+          )}
+
+          {colorSelectionMode === 'hue-shift' && (
+            <label>
+              Angle
+              <div className="range-row">
+                <input type="range" min={0} max={360} value={colorSelectionParam} onChange={(e) => onUpdate({ colorSelectionParam: Number(e.target.value) })} />
+                <span className="range-value">{colorSelectionParam}°</span>
+              </div>
+            </label>
+          )}
+        </>
+      )}
+
+      {mixerActive && perLayerColorSelection && (
+        <div className="mixer-active-hint">Set per layer in Mixer panel</div>
       )}
 
       <label>

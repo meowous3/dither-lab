@@ -11,6 +11,7 @@ interface TechniquePickerProps {
   onParamsChange: (params: TechniqueParams) => void;
   locks: Set<string>;
   toggleLock: (key: string) => void;
+  disabled?: boolean;
 }
 
 const TECHNIQUES: { id: DitherTechnique; label: string; desc: string }[] = [
@@ -22,7 +23,7 @@ const TECHNIQUES: { id: DitherTechnique; label: string; desc: string }[] = [
   { id: 'directional',     label: 'Directional',     desc: 'Error follows an angle' },
 ];
 
-export function TechniquePicker({ value, directionAngle, techniqueParams, onChange, onAngleChange, onParamsChange, locks, toggleLock }: TechniquePickerProps) {
+export function TechniquePicker({ value, directionAngle, techniqueParams, onChange, onAngleChange, onParamsChange, locks, toggleLock, disabled }: TechniquePickerProps) {
   const setParam = (key: keyof TechniqueParams, val: number | boolean) => {
     onParamsChange({ ...techniqueParams, [key]: val });
   };

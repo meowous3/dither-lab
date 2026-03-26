@@ -9,6 +9,7 @@ import { medianCutPalette, kmeansPalette, octreePalette, popularityPalette } fro
 import { quantizeChannel, findClosestPaletteColor, findTwoClosestPaletteColors, pixelHash, getDistanceFn, selectPaletteColor, selectTwoPaletteColors } from './quantize';
 import { computeEdgeMap } from './edge-detect';
 import { getPatternMatrix } from './patterns';
+import { applyMixer } from './mixer';
 import type { Color } from './types';
 
 /**
@@ -547,11 +548,13 @@ export async function dither(params: DitherParams): Promise<DitherResult> {
   // Save source for before/after comparison (after adjustments)
   const sourceImageData = bufferToImageData(buf, width, height);
 
-  // Downsample to block resolution
-  const ds = downsample(buf, width, height, ditherScale);
+  // Downsample to block resolution (skip when mixer active — layers handle their own scale)
+  const mixerActive = params.mixer?.enabled && (params.mixer.layers.length > 0);
+  const effectiveScale = mixerActive ? 1 : ditherScale;
+  const ds = downsample(buf, width, height, effectiveScale);
   let dsAlpha: Float32Array | null = null;
   if (alphaRaw) {
-    dsAlpha = downsampleAlpha(alphaRaw, width, height, ditherScale);
+    dsAlpha = downsampleAlpha(alphaRaw, width, height, effectiveScale);
   }
 
   // Apply gamma correction: linearize before dithering
@@ -563,8 +566,11 @@ export async function dither(params: DitherParams): Promise<DitherResult> {
     }
   }
 
-  // Technique: none / reduce-only → skip algorithm, just quantize
-  if (technique === 'reduce-only') {
+  // Mixer mode: dispatch to mixer instead of single algorithm
+  const mixer = params.mixer;
+  if (mixer?.enabled && mixer.layers.length > 0) {
+    ds.buf = await applyMixer(ds.buf, ds.w, ds.h, mixer, colorCount, ditherPalette, pixelAspectRatio, colorDistanceMetric, colorSelectionMode, colorSelectionParam);
+  } else if (technique === 'reduce-only') {
     quantizeOnly(ds.buf, ds.w, ds.h, colorCount, ditherPalette, distFn, colorSelectionMode, colorSelectionParam);
   } else {
     // Compute edge map for edge-aware technique

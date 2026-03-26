@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { dither } from '../engine/dither';
 import { useDebounce } from './useDebounce';
 import { loadImageFile } from '../lib/image-loader';
-import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode, ImageAdjustments, TechniqueParams } from '../engine/types';
+import type { DitherAlgorithm, DitherTechnique, DitherParams, DitherResult, DitherSource, GradientConfig, Color, ImagePaletteMode, ColorDistanceMetric, ColorSelectionMode, ImageAdjustments, TechniqueParams, MixerConfig } from '../engine/types';
 
 export interface DitherState {
   width: number;
@@ -25,6 +25,7 @@ export interface DitherState {
   colorSelectionMode: ColorSelectionMode;
   colorSelectionParam: number;
   pixelAspectRatio: number;
+  mixer: MixerConfig;
   sourceType: 'gradient' | 'image';
   imageBuffer: Float32Array | null;
   alphaBuffer: Float32Array | null;
@@ -60,6 +61,7 @@ const DEFAULT_STATE: DitherState = {
   colorSelectionMode: 'nearest',
   colorSelectionParam: 1,
   pixelAspectRatio: 1,
+  mixer: { enabled: false, blendMode: 'output-blend', pixelScale: 1, perLayerColorSelection: false, sequentialColorMode: 'dominant-bias', layers: [] },
   sourceType: 'gradient',
   imageBuffer: null,
   alphaBuffer: null,
@@ -115,6 +117,7 @@ export function useDitherEngine() {
       colorSelectionMode,
       colorSelectionParam,
       pixelAspectRatio,
+      mixer: debouncedState.mixer,
     };
 
     dither(params).then((res) => {
