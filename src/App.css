@@ -963,6 +963,15 @@ input[type="color"] {
   padding-top: 4px;
   border-top: 1px solid var(--border);
 }
+.mixer-layer-channel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--fg2);
+  flex-wrap: wrap;
+}
+.mixer-layer-channel select { flex: 1; font-size: 11px; padding: 3px 4px; }
 .mixer-layer-details label { font-size: 11px; }
 .mixer-active-hint {
   font-size: 11px;

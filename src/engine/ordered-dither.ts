@@ -33,6 +33,11 @@ export function orderedDither(
   const par = pixelAspectRatio || 1;
   const strange = colorSelectionMode !== 'nearest';
 
+  // Pre-sort palette by luminance for intermediate technique (smooth transitions)
+  const paletteSorted = palette ? [...palette]
+    .map(c => ({ color: c, lum: 0.299 * c.r / 255 + 0.587 * c.g / 255 + 0.114 * c.b / 255 }))
+    .sort((a, b) => a.lum - b.lum) : null;
+
   // Directional: rotate pattern lookup coordinates
   const isDirectional = technique === 'directional';
   const rad = directionAngle * Math.PI / 180;
@@ -73,47 +78,47 @@ export function orderedDither(
         threshold = Math.max(0, Math.min(1, threshold));
       }
 
-      if (technique === 'intermediate') {
-        if (palette) {
-          let [a, bCol, blend] = strange
-            ? selectTwoPaletteColors(r, g, b, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
-            : findTwoClosestPaletteColors(r, g, b, palette, distFn);
-          // Order colors consistently to prevent pattern inversion at color boundaries
-          const keyA = a.r * 65536 + a.g * 256 + a.b;
-          const keyB = bCol.r * 65536 + bCol.g * 256 + bCol.b;
-          if (keyA > keyB) { const tmp = a; a = bCol; bCol = tmp; blend = 1 - blend; }
-          const pick = blend > threshold * localStrength ? bCol : a;
-          buf[idx]     = pick.r / 255;
-          buf[idx + 1] = pick.g / 255;
-          buf[idx + 2] = pick.b / 255;
-        } else {
-          const n = colorCount - 1;
-          if (n <= 0) {
-            buf[idx] = buf[idx + 1] = buf[idx + 2] = 0;
-            continue;
+      if (technique === 'intermediate' && palette) {
+        // Find two bracketing palette colors by luminance (smooth transitions like per-channel)
+        const pixLum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const sorted = paletteSorted!;
+        let loIdx = 0, hiIdx = sorted.length - 1;
+        for (let pi = 0; pi < sorted.length - 1; pi++) {
+          if (pixLum >= sorted[pi].lum && pixLum <= sorted[pi + 1].lum) {
+            loIdx = pi; hiIdx = pi + 1; break;
           }
-          buf[idx]     = intermediateChannel(r, n, threshold, localStrength);
-          buf[idx + 1] = intermediateChannel(g, n, threshold, localStrength);
-          buf[idx + 2] = intermediateChannel(b, n, threshold, localStrength);
         }
+        if (pixLum <= sorted[0].lum) { loIdx = 0; hiIdx = Math.min(1, sorted.length - 1); }
+        if (pixLum >= sorted[sorted.length - 1].lum) { loIdx = Math.max(0, sorted.length - 2); hiIdx = sorted.length - 1; }
+        const a = sorted[loIdx].color, bCol = sorted[hiIdx].color;
+        const range = sorted[hiIdx].lum - sorted[loIdx].lum;
+        const blend = range < 1e-6 ? 0.5 : (pixLum - sorted[loIdx].lum) / range;
+        const pick = blend > threshold * localStrength ? bCol : a;
+        buf[idx] = pick.r / 255; buf[idx + 1] = pick.g / 255; buf[idx + 2] = pick.b / 255;
+      } else if (palette) {
+        // Continuous: scalar bias + find nearest palette color (can pick any color)
+        const bias = (threshold - 0.5) / colorCount * localStrength;
+        const br = Math.max(0, Math.min(1, r + bias));
+        const bg = Math.max(0, Math.min(1, g + bias));
+        const bb = Math.max(0, Math.min(1, b + bias));
+        const c = strange
+          ? selectPaletteColor(br, bg, bb, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
+          : findClosestPaletteColor(br, bg, bb, palette, distFn);
+        buf[idx] = c.r / 255; buf[idx + 1] = c.g / 255; buf[idx + 2] = c.b / 255;
+      } else if (technique === 'intermediate') {
+        const n = colorCount - 1;
+        if (n <= 0) {
+          buf[idx] = buf[idx + 1] = buf[idx + 2] = 0;
+          continue;
+        }
+        buf[idx]     = intermediateChannel(r, n, threshold, localStrength);
+        buf[idx + 1] = intermediateChannel(g, n, threshold, localStrength);
+        buf[idx + 2] = intermediateChannel(b, n, threshold, localStrength);
       } else {
-        if (palette) {
-          const bias = (threshold - 0.5) / colorCount * localStrength;
-          const br = Math.max(0, Math.min(1, r + bias));
-          const bg = Math.max(0, Math.min(1, g + bias));
-          const bb = Math.max(0, Math.min(1, b + bias));
-          const c = strange
-            ? selectPaletteColor(br, bg, bb, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
-            : findClosestPaletteColor(br, bg, bb, palette, distFn);
-          buf[idx]     = c.r / 255;
-          buf[idx + 1] = c.g / 255;
-          buf[idx + 2] = c.b / 255;
-        } else {
-          const bias = (threshold - 0.5) / colorCount * localStrength;
-          buf[idx]     = Math.max(0, Math.min(1, quantizeChannel(r + bias, colorCount)));
-          buf[idx + 1] = Math.max(0, Math.min(1, quantizeChannel(g + bias, colorCount)));
-          buf[idx + 2] = Math.max(0, Math.min(1, quantizeChannel(b + bias, colorCount)));
-        }
+        const bias = (threshold - 0.5) / colorCount * localStrength;
+        buf[idx]     = Math.max(0, Math.min(1, quantizeChannel(r + bias, colorCount)));
+        buf[idx + 1] = Math.max(0, Math.min(1, quantizeChannel(g + bias, colorCount)));
+        buf[idx + 2] = Math.max(0, Math.min(1, quantizeChannel(b + bias, colorCount)));
       }
     }
   }

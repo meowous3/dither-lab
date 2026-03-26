@@ -168,10 +168,6 @@ export function errorDiffusionDither(
   const dirX = Math.cos(rad);
   const dirY = Math.sin(rad);
 
-  // Intermediate needs original pixel values (before error accumulation)
-  // to find stable two-color candidates that don't shift as error propagates
-  const origBuf = technique === 'intermediate' ? new Float32Array(buf) : null;
-
   for (let y = 0; y < height; y++) {
     const leftToRight = y % 2 === 0;
     for (let i = 0; i < width; i++) {
@@ -200,15 +196,13 @@ export function errorDiffusionDither(
 
       let newR: number, newG: number, newB: number;
 
-      if (technique === 'intermediate' && origBuf) {
-        // Find two candidate colors from ORIGINAL pixel (no error),
-        // then let accumulated error decide which to pick.
-        // This prevents error from jumping to distant wrong palette colors.
+      if (technique === 'intermediate') {
+        // Find two candidate colors from the error-adjusted pixel so
+        // transitions between palette regions happen gradually.
         if (palette) {
           const [a, bCol] = strange
-            ? selectTwoPaletteColors(origBuf[idx], origBuf[idx + 1], origBuf[idx + 2], palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
-            : findTwoClosestPaletteColors(origBuf[idx], origBuf[idx + 1], origBuf[idx + 2], palette, distFn);
-          // Use error-adjusted pixel to decide between the two candidates
+            ? selectTwoPaletteColors(oldR, oldG, oldB, palette, distFn, colorSelectionMode, x, y, colorSelectionParam)
+            : findTwoClosestPaletteColors(oldR, oldG, oldB, palette, distFn);
           const da = (oldR - a.r / 255) ** 2 + (oldG - a.g / 255) ** 2 + (oldB - a.b / 255) ** 2;
           const db = (oldR - bCol.r / 255) ** 2 + (oldG - bCol.g / 255) ** 2 + (oldB - bCol.b / 255) ** 2;
           const pick = db < da ? bCol : a;

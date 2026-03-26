@@ -147,6 +147,9 @@ export interface MixerLayer {
   colorSelectionParam: number;
   weight: number;
   enabled: boolean;
+  channelGroup: ChannelGroup; // for channel-split mode
+  hueMin: number; // for 'hue-range' channel group
+  hueMax: number;
 }
 
 export type ChannelGroup =

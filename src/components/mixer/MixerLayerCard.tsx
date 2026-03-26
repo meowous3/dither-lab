@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { MixerLayer, DitherAlgorithm, DitherTechnique, ColorDistanceMetric, ColorSelectionMode } from '../../engine/types';
+import type { MixerLayer, MixerBlendMode, DitherAlgorithm, DitherTechnique, ColorDistanceMetric, ColorSelectionMode, ChannelGroup } from '../../engine/types';
 
 interface MixerLayerCardProps {
   layer: MixerLayer;
   index: number;
   layerCount: number;
   showColorSelection: boolean;
+  blendMode: MixerBlendMode;
   onUpdate: (layer: MixerLayer) => void;
   onRemove: () => void;
 }
@@ -39,7 +40,7 @@ const TECHNIQUES: { id: DitherTechnique; label: string }[] = [
 
 const LAYER_COLORS = ['#6cf', '#f6c', '#cf6', '#fc6', '#c6f', '#6fc', '#f66', '#66f'];
 
-export function MixerLayerCard({ layer, index, layerCount, showColorSelection, onUpdate, onRemove }: MixerLayerCardProps) {
+export function MixerLayerCard({ layer, index, layerCount, showColorSelection, blendMode, onUpdate, onRemove }: MixerLayerCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = LAYER_COLORS[index % LAYER_COLORS.length];
 
@@ -78,6 +79,30 @@ export function MixerLayerCard({ layer, index, layerCount, showColorSelection, o
           onChange={(e) => set('weight', Number(e.target.value) / 100)} />
         <span className="range-value">{Math.round(layer.weight * 100)}%</span>
       </div>
+
+      {blendMode === 'channel-split' && (
+        <div className="mixer-layer-channel">
+          <span>Channel</span>
+          <select value={layer.channelGroup} onChange={(e) => set('channelGroup', e.target.value as ChannelGroup)}>
+            <option value="red">Red</option>
+            <option value="green">Green</option>
+            <option value="blue">Blue</option>
+            <option value="cyan">Cyan</option>
+            <option value="magenta">Magenta</option>
+            <option value="yellow">Yellow</option>
+            <option value="luminance">Luminance</option>
+            <option value="hue-range">Hue Range</option>
+          </select>
+          {layer.channelGroup === 'hue-range' && (
+            <div className="range-row" style={{ marginTop: 4 }}>
+              <input type="range" min={0} max={360} value={layer.hueMin} onChange={(e) => set('hueMin', Number(e.target.value))} />
+              <span className="range-value">{layer.hueMin}°</span>
+              <input type="range" min={0} max={360} value={layer.hueMax} onChange={(e) => set('hueMax', Number(e.target.value))} />
+              <span className="range-value">{layer.hueMax}°</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {expanded && (
         <div className="mixer-layer-details">

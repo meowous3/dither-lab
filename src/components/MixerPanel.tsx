@@ -16,8 +16,8 @@ interface MixerPanelProps {
 const BLEND_MODES: { id: MixerBlendMode; label: string; desc: string }[] = [
   { id: 'output-blend', label: 'Output Blend', desc: 'Weighted average of all outputs' },
   { id: 'decision-blend', label: 'Decision Blend', desc: 'Per-pixel random pick' },
-  { id: 'sequential', label: 'Sequential', desc: 'Chain A → B → C' },
-  { id: 'threshold-blend', label: 'Threshold Blend', desc: 'Blend threshold matrices' },
+  { id: 'sequential', label: 'Sequential', desc: 'Run layers independently, combine by color mode' },
+  { id: 'threshold-blend', label: 'Bias Stack', desc: 'Blend threshold patterns into hybrid (ordered best)' },
   { id: 'region-mapped', label: 'Region Map', desc: 'By brightness × saturation' },
   { id: 'feedback', label: 'Feedback', desc: 'Error residual correction' },
   { id: 'channel-split', label: 'Channel Split', desc: 'Per-channel algorithms' },
@@ -39,6 +39,9 @@ function createDefaultLayer(algorithm: DitherAlgorithm, technique: DitherTechniq
     colorSelectionParam: 1,
     weight: 1,
     enabled: true,
+    channelGroup: 'red',
+    hueMin: 0,
+    hueMax: 60,
   };
 }
 
@@ -67,6 +70,9 @@ export function MixerPanel({ mixer, onUpdate, currentAlgorithm, currentTechnique
     const used = new Set(mixer.layers.map(l => l.algorithm));
     const unused = algos.find(a => !used.has(a));
     if (unused) newLayer.algorithm = unused;
+    // Auto-assign channel for channel-split mode
+    const channels: Array<import('../engine/types').ChannelGroup> = ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow'];
+    newLayer.channelGroup = channels[mixer.layers.length % channels.length];
     setMixer({ layers: [...mixer.layers, newLayer] });
   };
 
@@ -120,7 +126,7 @@ export function MixerPanel({ mixer, onUpdate, currentAlgorithm, currentTechnique
         {BLEND_MODES.find(m => m.id === mixer.blendMode)?.desc}
       </div>
 
-      {(mixer.blendMode === 'sequential' || mixer.blendMode === 'threshold-blend') && (
+      {mixer.blendMode === 'sequential' && (
         <label>
           Color Mode
           <select value={mixer.sequentialColorMode} onChange={(e) => setMixer({ sequentialColorMode: e.target.value as SequentialColorMode })}>
@@ -139,6 +145,7 @@ export function MixerPanel({ mixer, onUpdate, currentAlgorithm, currentTechnique
             index={i}
             layerCount={mixer.layers.length}
             showColorSelection={mixer.perLayerColorSelection}
+            blendMode={mixer.blendMode}
             onUpdate={(l) => updateLayer(i, l)}
             onRemove={() => removeLayer(i)}
           />
